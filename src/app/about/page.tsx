@@ -14,7 +14,7 @@ export default function AboutPage() {
           <p className="eyebrow text-gold">{about.title}</p>
           <div className="mt-6 grid gap-14 lg:grid-cols-2 lg:gap-20">
             <div>
-              <h1 className="font-script text-6xl text-gold sm:text-7xl">{about.beganHeading}</h1>
+              <h1 className="font-script text-6xl text-heading sm:text-7xl">{about.beganHeading}</h1>
               <div className="prose-cacao mt-8 text-xl leading-relaxed text-cream/90">
                 {about.began.map((p) => (
                   <p key={p}>{p}</p>

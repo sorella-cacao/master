@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Carattere, Cormorant_Garamond, Jost } from "next/font/google";
+import { Cormorant_Garamond, Jost, Tangerine } from "next/font/google";
 import { CartProvider } from "@/components/cart";
 import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
@@ -19,10 +19,11 @@ const jost = Jost({
   subsets: ["latin"],
 });
 
-const carattere = Carattere({
-  variable: "--font-carattere",
+// Headings: an Italian chancery hand.
+const tangerine = Tangerine({
+  variable: "--font-tangerine",
   subsets: ["latin"],
-  weight: "400",
+  weight: "700",
 });
 
 // Shop pages are pre-built; the Pod (/pod) refreshes them on every save, and this hourly
@@ -39,7 +40,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en-AU"
-      className={`${cormorant.variable} ${jost.variable} ${carattere.variable} antialiased`}
+      className={`${cormorant.variable} ${jost.variable} ${tangerine.variable} antialiased`}
     >
       <body className="flex min-h-screen flex-col font-serif text-lg">
         <CartProvider>

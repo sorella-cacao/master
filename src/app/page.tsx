@@ -55,7 +55,7 @@ export default async function Home() {
             />
           </div>
           <div>
-            <h2 className="font-script text-6xl text-husk sm:text-7xl">
+            <h2 className="font-script text-6xl text-heading sm:text-7xl">
               {site.home.welcomeHeading}
             </h2>
             <p className="mt-8 text-xl leading-relaxed sm:text-2xl">{site.home.welcome}</p>
@@ -93,7 +93,7 @@ export default async function Home() {
       <section className="bg-parchment text-cacao-900">
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-24 sm:px-8 md:grid-cols-[1fr_1.1fr] md:gap-20 md:py-32">
           <div>
-            <h2 className="font-script text-6xl leading-tight text-husk sm:text-7xl">
+            <h2 className="font-script text-6xl leading-tight text-heading sm:text-7xl">
               {site.workshops.heading}
             </h2>
             {nextWorkshop && (

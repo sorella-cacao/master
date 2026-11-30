@@ -11,7 +11,7 @@ export default function ContactPage() {
     <section className="grain bg-cacao-900">
       <div className="mx-auto grid max-w-7xl gap-14 px-5 pb-28 pt-16 sm:px-8 md:pt-24 lg:grid-cols-2 lg:gap-20">
         <div>
-          <h1 className="font-script text-7xl text-gold sm:text-8xl">{contactPage.title}</h1>
+          <h1 className="font-script text-7xl text-heading sm:text-8xl">{contactPage.title}</h1>
           <p className="mt-4 text-2xl italic text-cream/85">{contactPage.intro}</p>
 
           <dl className="mt-10 grid gap-6 border-y border-white/10 py-8 sm:grid-cols-2">

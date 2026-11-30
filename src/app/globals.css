@@ -13,10 +13,12 @@
   --color-cream: #f6eee2;
   --color-parchment: #ede1cd;
   --color-sand: #d8c6a8;
+  /* Website headings: a deep caramel. */
+  --color-heading: #8e581c;
 
   --font-serif: var(--font-cormorant), Georgia, serif;
   --font-sans: var(--font-jost), system-ui, sans-serif;
-  --font-script: var(--font-carattere), cursive;
+  --font-script: var(--font-tangerine), cursive;
 }
 
 html {

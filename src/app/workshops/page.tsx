@@ -14,7 +14,7 @@ export default async function WorkshopsPage() {
       <section className="grain bg-cacao-900">
         <div className="mx-auto max-w-7xl px-5 pb-24 pt-16 sm:px-8 md:pt-24">
           <p className="eyebrow text-center text-gold">{site.workshops.title}</p>
-          <h1 className="mx-auto mt-4 max-w-3xl text-center font-script text-7xl leading-tight text-gold sm:text-8xl">
+          <h1 className="mx-auto mt-4 max-w-3xl text-center font-script text-7xl leading-tight text-heading sm:text-8xl">
             {site.workshops.heading}
           </h1>
 
@@ -68,7 +68,7 @@ export default async function WorkshopsPage() {
         <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
           <div>
             <p className="eyebrow text-caramel">Group bookings</p>
-            <h2 className="mt-3 font-script text-6xl leading-tight text-cacao-800 sm:text-7xl">Bring your people together</h2>
+            <h2 className="mt-3 font-script text-6xl leading-tight text-heading sm:text-7xl">Bring your people together</h2>
             <p className="mt-6 text-xl leading-relaxed text-cacao-900/85">
               We’d love to share the art of chocolate at your next group gathering. We offer private chocolate making
               workshops for birthday celebrations, team building days, Christmas gatherings, homeschool groups or for any

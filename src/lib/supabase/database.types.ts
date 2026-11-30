@@ -652,6 +652,7 @@ export type Database = {
           created_at: string
           customer: string
           customer_id: string | null
+          hidden: boolean
           id: string
           kind: string
           needed_by: string | null
@@ -668,6 +669,7 @@ export type Database = {
           created_at?: string
           customer: string
           customer_id?: string | null
+          hidden?: boolean
           id?: string
           kind?: string
           needed_by?: string | null
@@ -684,6 +686,7 @@ export type Database = {
           created_at?: string
           customer?: string
           customer_id?: string | null
+          hidden?: boolean
           id?: string
           kind?: string
           needed_by?: string | null

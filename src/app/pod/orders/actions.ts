@@ -187,3 +187,16 @@ export async function invoiceSold(customerId: string): Promise<{ error?: string 
   refresh();
   redirect(`/pod/invoices/${id}`);
 }
+
+/** Hides an order from what to make (it stays in Orders, marked Hidden), or shows it again. */
+export async function setOrderHidden(orderId: string, hidden: boolean): Promise<{ error?: string }> {
+  const { supabase, isAdmin } = await getSession();
+  if (!isAdmin) return { error: "This account doesn't have access to the Pod." };
+  const { error } = await supabase.from("orders").update({ hidden }).eq("id", orderId);
+  if (error) {
+    console.error(error);
+    return { error: "Couldn't save. Please try again." };
+  }
+  refresh();
+  return {};
+}

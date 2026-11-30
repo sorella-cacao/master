@@ -18,6 +18,7 @@ import { OrderStatus } from "./order-status";
 import { type Invoice, getInvoice } from "../invoices/invoice-data";
 import { InvoiceEditor } from "../invoices/invoice-editor";
 import { ConvertToLabels } from "./convert-to-labels";
+import { HideToggle } from "./hide-toggle";
 import { MakeChecklist } from "./make-checklist";
 import { ScrollTo } from "./scroll-to";
 
@@ -30,6 +31,8 @@ type Order = {
   kind: string;
   needed_by: string | null;
   status: string;
+  /** Slid to Hide: left out of what to make. */
+  hidden: boolean;
   note: string | null;
   sent_at: string | null;
   ship_carrier: string | null;
@@ -55,7 +58,7 @@ type WebOrder = {
 };
 
 const ORDER_COLUMNS =
-  "id, customer, kind, needed_by, status, note, sent_at, ship_carrier, ship_tracking, ship_emailed_at, lines:order_lines(stock_item_id, quantity, unit_price), invoice:invoices!invoices_order_id_fkey(id, number, number_suffix, number_label, emailed_at), shop:customers!orders_customer_id_fkey(id, name, sale_or_return), web:web_orders(name, email, phone, address, delivery, delivery_price, total, paid_at, items, label_fees)";
+  "id, customer, kind, needed_by, status, hidden, note, sent_at, ship_carrier, ship_tracking, ship_emailed_at, lines:order_lines(stock_item_id, quantity, unit_price), invoice:invoices!invoices_order_id_fkey(id, number, number_suffix, number_label, emailed_at), shop:customers!orders_customer_id_fkey(id, name, sale_or_return), web:web_orders(name, email, phone, address, delivery, delivery_price, total, paid_at, items, label_fees)";
 
 /** Whether the customer pays later for what they sell, rather than for the whole order. */
 const isSaleOrReturn = (order: Order) => !!order.shop?.sale_or_return && !order.invoice;
@@ -183,9 +186,10 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
 
   const items = new Map(groups.flatMap((g) => g.items.map((i) => [i.id, { ...i, group: g.title }] as const)));
 
-  // What's needed by the end of the chosen week: every order not yet sent, overdue ones included.
+  // What's needed by the end of the chosen week: every order not yet sent, overdue ones included, hidden ones left out.
   const ordered = new Map<string, number>();
   for (const order of openOrders) {
+    if (order.hidden) continue;
     if (order.needed_by && order.needed_by > weekEnd) continue;
     for (const line of order.lines) ordered.set(line.stock_item_id, (ordered.get(line.stock_item_id) ?? 0) + line.quantity);
   }
@@ -231,7 +235,8 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
       flavourKg.set(flavour, entry);
     }
   }
-  const laterOrders = openOrders.filter((o) => o.needed_by && o.needed_by > weekEnd).length;
+  const hiddenOrders = openOrders.filter((o) => o.hidden).length;
+  const laterOrders = openOrders.filter((o) => !o.hidden && o.needed_by && o.needed_by > weekEnd).length;
 
   return (
     <div className="space-y-3">
@@ -309,6 +314,7 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
           <p className="text-base text-cream/70">
             Counts every order not yet sent that’s needed by {shortDate(weekEnd)}, including overdue ones.
             {laterOrders > 0 && ` ${laterOrders} later ${laterOrders === 1 ? "order isn’t" : "orders aren’t"} included yet.`}
+            {hiddenOrders > 0 && ` ${hiddenOrders} hidden ${hiddenOrders === 1 ? "order isn’t" : "orders aren’t"} counted.`}
           </p>
 
           <OrderNotes
@@ -487,7 +493,7 @@ function OrderCard({
     <details
       id={`order-${order.id}`}
       open={justSaved}
-      className={`group scroll-mt-6 rounded-2xl border border-l-[6px] border-white/15 ${STATUS_STYLE[order.status]?.card ?? "bg-cacao-800/60"} ${justSaved ? "ring-2 ring-[#efb94f]" : ""}`}
+      className={`group scroll-mt-6 rounded-2xl border border-l-[6px] border-white/15 ${STATUS_STYLE[order.status]?.card ?? "bg-cacao-800/60"} ${justSaved ? "ring-2 ring-[#efb94f]" : ""} ${order.hidden ? "border-dashed opacity-60 grayscale" : ""}`}
     >
       <summary className="cursor-pointer list-none px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
@@ -499,12 +505,15 @@ function OrderCard({
               </span>
             )}
           </h3>
-          <p className="flex items-baseline gap-3 font-sans text-base">
+          <div className="flex flex-wrap items-center gap-4">
+            {order.status !== "sent" && <HideToggle orderId={order.id} hidden={order.hidden} />}
+            <p className="flex items-baseline gap-3 font-sans text-base">
             {formatPrice(web ? Number(web.total) : orderTotal(order))}
             <span aria-hidden className="text-base text-cream/70 transition-transform group-open:rotate-180">
               ▾
             </span>
           </p>
+          </div>
         </div>
         <p className="mt-1 text-cream/80">
           {order.status === "sent" && order.sent_at
@@ -514,6 +523,9 @@ function OrderCard({
               : order.needed_by
                 ? `Needed by ${shortDate(order.needed_by)}`
                 : "No date set"}
+          {order.hidden && (
+            <span className="eyebrow ml-3 rounded-full bg-cacao-900 px-2 py-0.5 text-cream">Hidden · not in To make</span>
+          )}
           {overdue && <span className="eyebrow ml-3 rounded-full bg-gold/15 px-2 py-0.5 text-gold">Overdue</span>}
         </p>
       </summary>

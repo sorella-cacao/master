@@ -5,7 +5,7 @@ export const site = {
   name: "Sorella Cacao",
   tagline: "Awaken your heart through the art of chocolate",
   contact: {
-    email: "sorellacacao@gmail.com",
+    email: "chocolate@sorellacacao.com.au",
     phone: "0422207161",
     location: "Blue Mountains, NSW",
   },

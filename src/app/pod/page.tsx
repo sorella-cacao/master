@@ -20,6 +20,7 @@ import {
 } from "./actions";
 import { NewCodeFields } from "./discount-code-fields";
 import { PodForm } from "./pod-form";
+import { SaveOnTick } from "./save-on-tick";
 import { PodNav } from "./pod-nav";
 import { logOut } from "./login/actions";
 import { getSession } from "./session";
@@ -235,7 +236,7 @@ export default async function PodPage() {
                   <Field label="Last day to order" hint="For seasonal products, e.g. the Christmas bundle. Leave empty to always sell it.">
                     <input type="date" name="available_until" defaultValue={product.available_until ?? ""} className="pod-input" />
                   </Field>
-                  <Checkbox name="is_published" label="Show on the website" defaultChecked={product.is_published} />
+                  <SaveOnTick name="is_published" label="Show on the website" defaultChecked={product.is_published} />
                 </div>
               </PodForm>
 
@@ -285,7 +286,7 @@ export default async function PodPage() {
             Workshops
           </h2>
           <p className="mt-2 text-cream/70">
-            To add a new date, copy a workshop, update it, then tick “Show on the website”.
+            To add a new date, copy a workshop, change its name, date and description, then tick “Show on the website”. Ticking it saves everything straight away.
           </p>
         </div>
         {workshops.data.map((workshop) => (
@@ -317,7 +318,7 @@ export default async function PodPage() {
                 </Field>
                 <div className="flex flex-wrap gap-x-8 gap-y-3">
                   <Checkbox name="sold_out" label="Sold out" defaultChecked={workshop.sold_out} />
-                  <Checkbox name="is_published" label="Show on the website" defaultChecked={workshop.is_published} />
+                  <SaveOnTick name="is_published" label="Show on the website" defaultChecked={workshop.is_published} />
                 </div>
               </div>
             </PodForm>

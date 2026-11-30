@@ -48,7 +48,7 @@ function cleanBooking(raw: Partial<Booking> | undefined, title: string): Booking
   const t = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
   const booking: Booking = { name: t(raw?.name, 120), phone: t(raw?.phone, 40), email: t(raw?.email, 200) };
   if (!booking.name || !booking.phone || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.email)) {
-    throw new CartError(`Please remove  from your cart and add it again, filling in your details.`);
+    throw new CartError(`Please remove ${title} from your cart and add it again, filling in your details.`);
   }
   for (const key of ["guests", "dietary", "heardFrom"] as const) {
     const value = t(raw?.[key], 500);

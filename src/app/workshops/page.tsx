@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ButtonLink } from "@/components/button";
+import { GroupBookingForm } from "@/components/group-booking-form";
 import { getWorkshops, site, workshopWhen } from "@/data";
 
 export const metadata: Metadata = { title: site.workshops.title };
@@ -64,22 +64,37 @@ export default async function WorkshopsPage() {
         </div>
       </section>
 
-      <section className="bg-cream text-cacao-900">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-24 sm:px-8 md:grid-cols-2 md:gap-20">
-          <div className="relative aspect-[1.1] overflow-hidden rounded-2xl">
-            <Image
-              src="/images/workshop-group.webp"
-              alt=""
-              fill
-              sizes="(min-width: 768px) 50vw, 100vw"
-              className="object-cover"
-            />
-          </div>
+      <section id="group-bookings" className="scroll-mt-24 bg-cream text-cacao-900">
+        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
           <div>
-            <p className="text-3xl leading-snug sm:text-4xl">{site.workshops.privateGroups}</p>
-            <ButtonLink href="/contact" className="mt-10">
-              {site.contactPage.title}
-            </ButtonLink>
+            <p className="eyebrow text-caramel">Group bookings</p>
+            <h2 className="mt-3 font-script text-6xl leading-tight text-cacao-800 sm:text-7xl">Bring your people together</h2>
+            <p className="mt-6 text-xl leading-relaxed text-cacao-900/85">
+              We’d love to share the art of chocolate at your next group gathering. We offer private chocolate making
+              workshops for birthday celebrations, team building days, Christmas gatherings, homeschool groups or for any
+              celebration you’d like to make a little sweeter! Together, groups will craft their own chocolate bar by
+              hand, through a roasting, winnowing, milling and tempering process and explore the origins and rich
+              history of Cacao over a warm hot chocolate.
+            </p>
+            <p className="mt-4 text-xl leading-relaxed text-cacao-900/85">
+              Hosted in our Lawson kitchen in the Blue Mountains, or we can come to you. Tell us a little about your
+              group and we’ll get back to you with a quote.
+            </p>
+            <div className="relative mt-10 aspect-[1.3] w-4/5 overflow-hidden rounded-2xl">
+              <Image
+                src="/images/workshop-group.webp"
+                alt=""
+                fill
+                sizes="(min-width: 1024px) 32vw, 80vw"
+                className="origin-right scale-[1.15] object-cover"
+              />
+            </div>
+          </div>
+          <div className="rounded-2xl bg-cacao-900 p-6 text-cream sm:p-10">
+            <h3 className="text-3xl text-gold">Group booking enquiry</h3>
+            <div className="mt-6">
+              <GroupBookingForm to={site.contact.email} />
+            </div>
           </div>
         </div>
       </section>

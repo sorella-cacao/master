@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ButtonLink } from "@/components/button";
+import { ShowOnScroll } from "@/components/show-on-scroll";
 import { ProductCard } from "@/components/product-card";
 import { PromoBanner } from "@/components/promo";
 import { Wordmark } from "@/components/wordmark";
@@ -31,13 +32,14 @@ export default async function Home() {
           <p className="mx-auto mt-6 max-w-xl text-xl italic text-cream/90 sm:text-2xl">
             {site.tagline}
           </p>
-          <div className="mt-10 flex flex-wrap justify-center gap-4">
-            <ButtonLink href="/shop">Products</ButtonLink>
-            <ButtonLink href="/workshops" variant="outline" className="text-cream">
-              Workshops
-            </ButtonLink>
-          </div>
         </div>
+        {/* Near the bottom of the photo, just above the banner. */}
+        <ShowOnScroll className="absolute inset-x-0 bottom-10 flex flex-wrap justify-center gap-4 px-5 sm:bottom-14">
+          <ButtonLink href="/shop">Products</ButtonLink>
+          <ButtonLink href="/workshops" variant="outline" className="text-cream">
+            Workshops
+          </ButtonLink>
+        </ShowOnScroll>
       </section>
 
       {promo && <PromoBanner promo={promo} />}

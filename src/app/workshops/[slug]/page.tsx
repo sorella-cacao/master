@@ -34,6 +34,7 @@ export default async function WorkshopPage({ params }: PageProps<"/workshops/[sl
           optionName={workshop.optionName}
           variants={workshop.variants}
           soldOut={workshop.soldOut}
+          bookingForm
           actionLabel="Register"
         />
       }

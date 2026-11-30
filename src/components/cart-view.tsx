@@ -70,7 +70,7 @@ export function CartView({ deliveryOptions }: { deliveryOptions: DeliveryOption[
           site: window.location.origin,
           deliveryId: needsDelivery ? deliveryId : undefined,
           code: code || undefined,
-          items: items.map(({ href, variant, quantity, label, frequency }) => ({ href, variant, quantity, label, frequency })),
+          items: items.map(({ href, variant, quantity, label, frequency, booking }) => ({ href, variant, quantity, label, frequency, booking })),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -109,6 +109,12 @@ export function CartView({ deliveryOptions }: { deliveryOptions: DeliveryOption[
                 <p className="text-cream/70">{item.variant}</p>
                 {item.label && <p className="text-cream/70">Personalised label: “{item.label}”</p>}
                 {item.frequency && <p className="text-cream/70">Subscribe · {item.frequency}</p>}
+                {item.booking && (
+                  <p className="text-cream/70">
+                    Booked by {item.booking.name}
+                    {item.booking.dietary && ` · Dietary: ${item.booking.dietary}`}
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={() => removeItem(item.key)}

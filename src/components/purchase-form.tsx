@@ -5,6 +5,8 @@ import { useState } from "react";
 import type { PersonalisedLabel, Variant } from "@/data/types";
 import { formatPrice, fromPrice } from "@/lib/format";
 import { LABEL_FEE, cleanLabel } from "@/lib/labels";
+import type { Booking } from "@/lib/booking";
+import { BookingFields } from "./booking-fields";
 import { buttonClass } from "./button";
 import { useCart } from "./cart";
 import { LabelEditor, focusLabelInput } from "./personalised-label";
@@ -20,6 +22,8 @@ type Props = {
   personalisedLabel?: PersonalisedLabel;
   /** Key to the asterisks in the chosen option's ingredients. */
   ingredientsNote?: string;
+  /** Workshops: ask for the booking details (name, number, email, dietary needs) first. */
+  bookingForm?: boolean;
   soldOut?: boolean;
   /** Original button wording, e.g. "Add To Cart" or "Register". */
   actionLabel: string;
@@ -35,6 +39,7 @@ export function PurchaseForm({
   personalisedLabel,
   ingredientsNote,
   soldOut,
+  bookingForm,
   actionLabel,
 }: Props) {
   const { items, addItem } = useCart();
@@ -47,6 +52,9 @@ export function PurchaseForm({
   const [labelInput, setLabelInput] = useState("");
   const [addedKey, setAddedKey] = useState<string>();
   const [missingWords, setMissingWords] = useState(false);
+  const [booking, setBooking] = useState<Booking>({ name: "", phone: "", email: "" });
+  // Workshops: the details form opens once a ticket is chosen and Register is pressed.
+  const [askDetails, setAskDetails] = useState(false);
 
   const variant = variantIndex === "" ? undefined : variants[variantIndex];
   const basePrice = variant?.price ?? fromPrice(variants);
@@ -60,12 +68,18 @@ export function PurchaseForm({
   const labelInCart = !!labelText && items.some((i) => i.label?.toLowerCase() === labelText.toLowerCase());
   const total = unitPrice * quantity + (labelText && !labelInCart ? LABEL_FEE : 0);
   // "Added to cart" shows only while the form still matches what was added.
-  const formKey = [variantIndex, quantity, subscribe, labelText].join("|");
+  const formKey = [variantIndex, quantity, subscribe, labelText, bookingForm ? JSON.stringify(booking) : ""].join("|");
   const added = addedKey === formKey;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!variant || unavailable) return;
+    if (bookingForm && !askDetails) {
+      setAskDetails(true);
+      requestAnimationFrame(() => document.getElementById("booking-name")?.focus());
+      return;
+    }
+    if (bookingForm && (!booking.name.trim() || !booking.phone.trim() || !booking.email.trim())) return;
     if (wantsLabel && !labelText) {
       setMissingWords(true);
       focusLabelInput();
@@ -78,6 +92,7 @@ export function PurchaseForm({
       variant: variant.label,
       frequency: subscribe && subscription ? subscription.interval : undefined,
       label: labelText || undefined,
+      booking: bookingForm ? cleanBooking(booking, quantity) : undefined,
       unitPrice,
       quantity,
     });
@@ -190,6 +205,8 @@ export function PurchaseForm({
         </label>
       )}
 
+      {bookingForm && askDetails && !unavailable && <BookingFields booking={booking} onChange={setBooking} quantity={quantity} />}
+
       {personalisedLabel && variant && !unavailable && (
         <dl className="space-y-2 rounded-xl bg-cacao-950/50 px-5 py-4">
           <div className="flex justify-between gap-4">
@@ -212,7 +229,7 @@ export function PurchaseForm({
         disabled={!!unavailable}
         className={`${buttonClass()} w-full disabled:cursor-not-allowed disabled:bg-cacao-700 disabled:text-cream/50`}
       >
-        {unavailable ? "Sold Out" : personalisedLabel && variant ? `${actionLabel} · ${formatPrice(total)}` : actionLabel}
+        {unavailable ? "Sold Out" : bookingForm && askDetails ? `Add to cart · ${formatPrice(total)}` : personalisedLabel && variant ? `${actionLabel} · ${formatPrice(total)}` : actionLabel}
       </button>
 
       {added && (
@@ -322,4 +339,17 @@ function ChoiceCard({
       )}
     </label>
   );
+}
+
+/** Trimmed booking details, leaving out blanks (and other guests when booking just one). */
+function cleanBooking(b: Booking, quantity: number): Booking {
+  const t = (v?: string) => v?.trim() || undefined;
+  return {
+    name: b.name.trim(),
+    phone: b.phone.trim(),
+    email: b.email.trim(),
+    guests: quantity > 1 ? t(b.guests) : undefined,
+    dietary: t(b.dietary),
+    heardFrom: t(b.heardFrom),
+  };
 }

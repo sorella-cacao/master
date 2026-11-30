@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
+import { type Booking, bookingAnswers } from "@/lib/booking";
 import { formatPrice } from "@/lib/format";
 import { addDays, isDate, mondayOf, shortDate, sydneyToday } from "@/lib/weeks";
 import { ItemRow, ItemTable, SectionRow } from "../item-table";
@@ -53,7 +54,7 @@ type WebOrder = {
   delivery_price: number;
   total: number;
   paid_at: string;
-  items: { title: string; variant: string; quantity: number; unit_price: number; label: string | null; workshop: boolean }[];
+  items: { title: string; variant: string; quantity: number; unit_price: number; label: string | null; workshop: boolean; booking?: Booking }[];
   label_fees: { label: string; amount: number }[];
 };
 
@@ -636,6 +637,16 @@ function WebOrderDetails({ web }: { web: WebOrder }) {
           <li key={i}>
             {item.quantity} × {item.title} – {item.variant}
             {item.label && <span className="text-gold"> · label “{item.label}”</span>}
+            {item.booking && (
+              <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 rounded-lg bg-black/5 px-3 py-2">
+                {bookingAnswers(item.booking).map(([question, answer]) => (
+                  <Fragment key={question}>
+                    <dt className="text-cream/70">{question}</dt>
+                    <dd className="whitespace-pre-line">{answer}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+            )}
           </li>
         ))}
         {web.label_fees.map((fee) => (

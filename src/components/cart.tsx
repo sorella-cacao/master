@@ -8,6 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import type { Booking } from "@/lib/booking";
 import { LABEL_FEE, distinctLabels } from "@/lib/labels";
 
 export type CartItem = {
@@ -19,6 +20,8 @@ export type CartItem = {
   frequency?: string;
   /** Personalised label wording, printed in place of "Sorella Cacao". */
   label?: string;
+  /** Workshops: who booked, and their answers to the booking questions. */
+  booking?: Booking;
   image: string;
   unitPrice: number;
   quantity: number;
@@ -41,7 +44,7 @@ const CartContext = createContext<CartContextValue | null>(null);
 const STORAGE_KEY = "sorella-cart";
 
 function itemKey(item: Omit<CartItem, "key">) {
-  return [item.href, item.variant, item.frequency ?? "", item.label ?? ""].join("|");
+  return [item.href, item.variant, item.frequency ?? "", item.label ?? "", item.booking ? JSON.stringify(item.booking) : ""].join("|");
 }
 
 export function CartProvider({ children }: { children: React.ReactNode }) {

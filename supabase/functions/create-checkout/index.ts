@@ -11,7 +11,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const LABEL_FEE = 15; // Per personalised label wording; matches src/lib/labels.ts.
 const MAX_LABEL_WORDS = 3;
 // Pages Stripe may send customers back to.
-const SITES = ["https://sorella-cacao.vercel.app", "https://sorellacacao.com.au", "https://www.sorellacacao.com.au", "http://localhost:3001"];
+const SITES = ["https://sorella-cacao.vercel.app", "https://sorellacacao.com.au", "https://www.sorellacacao.com.au", "http://localhost:3001", "http://127.0.0.1:3001"];
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -28,7 +28,8 @@ const json = (body: unknown, status = 200) =>
 /** A problem with the cart, shown to the customer. */
 class CartError extends Error {}
 
-type CartLine = { href: string; variant: string; quantity: number; label?: string; frequency?: string };
+type Booking = { name: string; phone: string; email: string; guests?: string; dietary?: string; heardFrom?: string };
+type CartLine = { href: string; variant: string; quantity: number; label?: string; frequency?: string; booking?: Partial<Booking> };
 type Priced = {
   title: string;
   variant: string;
@@ -37,8 +38,24 @@ type Priced = {
   label: string | null;
   stock_item_id: string | null;
   workshop: boolean;
+  /** Workshop tickets: the booking form, filled in before they went in the cart. */
+  booking?: Booking;
   image: string;
 };
+
+/** The booking form's answers, tidied and kept to a sensible length; the name, number and email are needed. */
+function cleanBooking(raw: Partial<Booking> | undefined, title: string): Booking {
+  const t = (v: unknown, max = 300) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const booking: Booking = { name: t(raw?.name, 120), phone: t(raw?.phone, 40), email: t(raw?.email, 200) };
+  if (!booking.name || !booking.phone || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.email)) {
+    throw new CartError(`Please remove  from your cart and add it again, filling in your details.`);
+  }
+  for (const key of ["guests", "dietary", "heardFrom"] as const) {
+    const value = t(raw?.[key], 500);
+    if (value) booking[key] = value;
+  }
+  return booking;
+}
 
 const cents = (dollars: number) => Math.round(dollars * 100);
 /** Today in Sydney, as "2026-12-20". */
@@ -82,7 +99,7 @@ async function price(lines: CartLine[]): Promise<Priced[]> {
       const ticket = workshop?.workshop_variants.find((v) => v.label === line.variant);
       if (!workshop || !ticket) throw new CartError(`${workshop?.title ?? "A workshop"} in your cart is no longer available. Please remove it.`);
       if (workshop.sold_out || ticket.sold_out) throw new CartError(`${workshop.title} has sold out. Please remove it from your cart.`);
-      priced.push({ title: workshop.title, variant: ticket.label, quantity, unit_price: Number(ticket.price), label: null, stock_item_id: null, workshop: true, image: workshop.images[0] ?? "" });
+      priced.push({ title: workshop.title, variant: ticket.label, quantity, unit_price: Number(ticket.price), label: null, stock_item_id: null, workshop: true, booking: cleanBooking(line.booking, workshop.title), image: workshop.images[0] ?? "" });
     }
   }
   return priced;
@@ -161,6 +178,9 @@ Deno.serve(async (req) => {
       "phone_number_collection[enabled]": "true",
       locale: "en",
     });
+    // The email from the booking form, filled in on the payment page to save typing it again.
+    const bookedEmail = items.find((i) => i.booking)?.booking?.email;
+    if (bookedEmail) params.set("customer_email", bookedEmail);
     // A payment page with a code closes sooner, so a code for one order isn't left open on several.
     if (discountCode) params.set("expires_at", String(Math.floor(Date.now() / 1000) + 31 * 60));
     items.forEach((item, i) => {
@@ -169,6 +189,7 @@ Deno.serve(async (req) => {
       params.set(`line_items[${i}][price_data][unit_amount]`, String(cents(item.unit_price)));
       params.set(`line_items[${i}][price_data][product_data][name]`, `${item.title} – ${item.variant}`);
       if (item.label) params.set(`line_items[${i}][price_data][product_data][description]`, `Personalised label: “${item.label}”`);
+      if (item.booking) params.set(`line_items[${i}][price_data][product_data][description]`, `Booked by ${item.booking.name}`);
       // Stripe shows photos only from public https addresses (not while testing on this computer).
       if (item.image && site.startsWith("https://")) {
         params.set(`line_items[${i}][price_data][product_data][images][0]`, new URL(item.image, site).href);

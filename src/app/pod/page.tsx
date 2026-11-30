@@ -10,6 +10,7 @@ import {
   deleteVariant,
   deleteWorkshop,
   duplicateWorkshop,
+  moveWorkshop,
   saveDeliveryOption,
   savePromo,
   saveProduct,
@@ -54,8 +55,9 @@ export default async function PodPage() {
       .select(
         "id, slug, title, event_date, sold_out, is_published, description, option_name, tickets:workshop_variants(id, label, price, sold_out, position)",
       )
-      .order("event_date", { ascending: false, nullsFirst: true })
-      .order("position"),
+      // The order the website lists them in.
+      .order("position")
+      .order("created_at", { ascending: false }),
     supabase.from("delivery_options").select("id, name, description, price, free_over, is_active").order("position"),
     supabase.from("site_promo").select("enabled, product_id, strip_text, banner_title, banner_text").maybeSingle(),
     supabase.from("discount_codes").select("code, max_uses, expires_on, is_active").order("created_at", { ascending: false }),
@@ -286,17 +288,20 @@ export default async function PodPage() {
             Workshops
           </h2>
           <p className="mt-2 text-cream/70">
-            To add a new date, copy a workshop, change its name, date and description, then tick “Show on the website”. Ticking it saves everything straight away.
+            To add a new date, copy a workshop, change its name, date and description, then tick “Show on the website”. Ticking it saves everything straight away. Use ↑ Up and ↓ Down to change the order they show on the website.
           </p>
         </div>
-        {workshops.data.map((workshop) => (
+        {workshops.data.map((workshop, index) => (
           <article key={workshop.id} className="space-y-8 rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
             <div className="flex flex-wrap items-baseline justify-between gap-4">
               <h3 className="text-3xl text-gold">
                 {workshop.title}
                 {!workshop.is_published && <span className="eyebrow ml-3 align-middle text-cream/70">Hidden</span>}
               </h3>
-              {workshop.is_published && <ViewLink href={`/workshops/${workshop.slug}`} />}
+              <div className="flex flex-wrap items-center gap-4">
+                <MoveButtons id={workshop.id} first={index === 0} last={index === workshops.data.length - 1} />
+                {workshop.is_published && <ViewLink href={`/workshops/${workshop.slug}`} />}
+              </div>
             </div>
 
             <PodForm action={saveWorkshop} submitLabel="Save workshop">
@@ -455,6 +460,23 @@ function SignOut() {
     <form action={logOut} className="mt-6">
       <button type="submit" className="eyebrow rounded-full border border-white/20 px-4 py-2 text-cream/70 hover:border-gold hover:text-gold">
         Sign out
+      </button>
+    </form>
+  );
+}
+
+/** Up and down arrows that move a workshop in the website's order. */
+function MoveButtons({ id, first, last }: { id: string; first: boolean; last: boolean }) {
+  const button =
+    "eyebrow rounded-full border border-white/20 px-3 py-1.5 text-cream/70 transition-colors hover:border-gold hover:text-gold disabled:opacity-30 disabled:hover:border-white/20 disabled:hover:text-cream/70";
+  return (
+    <form action={moveWorkshop} className="flex gap-2">
+      <input type="hidden" name="id" value={id} />
+      <button type="submit" name="direction" value="up" disabled={first} aria-label="Move up" className={button}>
+        ↑ Up
+      </button>
+      <button type="submit" name="direction" value="down" disabled={last} aria-label="Move down" className={button}>
+        ↓ Down
       </button>
     </form>
   );

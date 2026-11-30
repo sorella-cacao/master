@@ -299,3 +299,23 @@ export async function addTicket(_: SaveState, data: FormData) {
 export async function deleteTicket(_: SaveState, data: FormData) {
   return run((supabase) => supabase.from("workshop_variants").delete().eq("id", text(data, "id")), "Deleted");
 }
+
+/** Moves a workshop one place up or down in the order the website lists them. */
+export async function moveWorkshop(data: FormData): Promise<void> {
+  const { supabase, isAdmin } = await getSession();
+  if (!isAdmin) return;
+  const { data: rows, error } = await supabase.from("workshops").select("id, position").order("position").order("created_at", { ascending: false });
+  if (error) throw error;
+  const ids = rows.map((r) => r.id);
+  const from = ids.indexOf(text(data, "id"));
+  const to = from + (text(data, "direction") === "up" ? -1 : 1);
+  if (from < 0 || to < 0 || to >= ids.length) return;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  // Number them all afresh, so copies that share a position get their own.
+  const changed = ids.map((id, position) => ({ id, position })).filter((r) => rows.find((o) => o.id === r.id)!.position !== r.position);
+  for (const r of changed) {
+    const { error: moveError } = await supabase.from("workshops").update({ position: r.position }).eq("id", r.id);
+    if (moveError) throw moveError;
+  }
+  revalidatePath("/", "layout");
+}

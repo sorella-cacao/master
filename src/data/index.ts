@@ -132,7 +132,8 @@ export const getWorkshops = cache(async () => {
     .from("workshops")
     .select(WORKSHOP_COLUMNS)
     .eq("is_published", true)
-    .order("position");
+    .order("position")
+    .order("created_at", { ascending: false });
   if (error) throw error;
   return data.map(toWorkshop);
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { type Booking, HEARD_FROM } from "@/lib/booking";
+import { type Booking, BOOKING_FOR, HEARD_FROM } from "@/lib/booking";
 
 const input =
   "w-full rounded-xl border border-white/15 bg-cacao-800 px-4 py-3 font-sans text-base text-cream placeholder:text-cream/40 focus:border-gold focus:outline-none";
@@ -21,7 +21,28 @@ export function BookingFields({
   return (
     <fieldset className="space-y-4 rounded-xl border border-white/10 p-5">
       <legend className="eyebrow px-2 text-cream/70">Your details</legend>
-      <Field label="Full name">
+      <Field label="Who is this booking for?">
+        <select
+          id="booking-for"
+          required
+          value={booking.forWhom ?? ""}
+          onChange={set("forWhom")}
+          className={`${input} appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%228%22><path d=%22M1 1l5 5 5-5%22 fill=%22none%22 stroke=%22%23d9ad68%22 stroke-width=%221.5%22/></svg>')] bg-[length:12px] bg-[right_1.1rem_center] bg-no-repeat pr-8`}
+        >
+          <option value="" disabled>
+            Choose one
+          </option>
+          {BOOKING_FOR.map((b) => (
+            <option key={b}>{b}</option>
+          ))}
+        </select>
+      </Field>
+      {booking.forWhom === BOOKING_FOR[1] && (
+        <Field label="Who is the gift for?" hint="Their name">
+          <input required value={booking.giftFor ?? ""} onChange={set("giftFor")} className={input} />
+        </Field>
+      )}
+      <Field label={booking.forWhom === BOOKING_FOR[1] ? "Your full name" : "Full name"}>
         <input id="booking-name" required autoComplete="name" value={booking.name} onChange={set("name")} className={input} />
       </Field>
       <Field label="Contact number">

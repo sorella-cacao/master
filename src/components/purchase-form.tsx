@@ -76,7 +76,7 @@ export function PurchaseForm({
     if (!variant || unavailable) return;
     if (bookingForm && !askDetails) {
       setAskDetails(true);
-      requestAnimationFrame(() => document.getElementById("booking-name")?.focus());
+      requestAnimationFrame(() => document.getElementById("booking-for")?.focus());
       return;
     }
     if (bookingForm && (!booking.name.trim() || !booking.phone.trim() || !booking.email.trim())) return;
@@ -348,6 +348,8 @@ function cleanBooking(b: Booking, quantity: number): Booking {
     name: b.name.trim(),
     phone: b.phone.trim(),
     email: b.email.trim(),
+    forWhom: t(b.forWhom),
+    giftFor: b.forWhom === "A gift for someone else" ? t(b.giftFor) : undefined,
     guests: quantity > 1 ? t(b.guests) : undefined,
     dietary: t(b.dietary),
     heardFrom: t(b.heardFrom),

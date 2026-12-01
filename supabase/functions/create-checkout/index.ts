@@ -28,7 +28,7 @@ const json = (body: unknown, status = 200) =>
 /** A problem with the cart, shown to the customer. */
 class CartError extends Error {}
 
-type Booking = { name: string; phone: string; email: string; guests?: string; dietary?: string; heardFrom?: string };
+type Booking = { name: string; phone: string; email: string; forWhom?: string; giftFor?: string; guests?: string; dietary?: string; heardFrom?: string };
 type CartLine = { href: string; variant: string; quantity: number; label?: string; frequency?: string; booking?: Partial<Booking> };
 type Priced = {
   title: string;
@@ -50,7 +50,7 @@ function cleanBooking(raw: Partial<Booking> | undefined, title: string): Booking
   if (!booking.name || !booking.phone || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.email)) {
     throw new CartError(`Please remove ${title} from your cart and add it again, filling in your details.`);
   }
-  for (const key of ["guests", "dietary", "heardFrom"] as const) {
+  for (const key of ["forWhom", "giftFor", "guests", "dietary", "heardFrom"] as const) {
     const value = t(raw?.[key], 500);
     if (value) booking[key] = value;
   }

@@ -111,7 +111,9 @@ export function CartView({ deliveryOptions }: { deliveryOptions: DeliveryOption[
                 {item.frequency && <p className="text-cream/70">Subscribe · {item.frequency}</p>}
                 {item.booking && (
                   <p className="text-cream/70">
-                    Booked by {item.booking.name}
+                    {item.booking.giftFor
+                      ? `Gift for ${item.booking.giftFor}, booked by ${item.booking.name}`
+                      : `Booked by ${item.booking.name}`}
                     {item.booking.dietary && ` · Dietary: ${item.booking.dietary}`}
                   </p>
                 )}

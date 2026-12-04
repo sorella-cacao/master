@@ -10,11 +10,13 @@ type Db = Awaited<ReturnType<typeof getSession>>["supabase"];
  * has no label. A local fruit without its own label link is matched by name: "75% Dark & Local Plum".
  */
 export async function labelsForMade(supabase: Db, labels: Label[], week: string) {
-  const [made, groups] = await Promise.all([
+  const [made, groups, prints] = await Promise.all([
     supabase.rpc("pod_made", { week }),
     getStockGroups(supabase, { includeHidden: true, includeUntracked: true }),
+    supabase.from("label_prints").select("label_id, copies").eq("week", week),
   ]);
   if (made.error) throw made.error;
+  if (prints.error) throw prints.error;
   const items = new Map(groups.flatMap((g) => g.items.map((i) => [i.id, { ...i, group: g.title }] as const)));
 
   const copies: Record<string, string> = {};
@@ -29,5 +31,14 @@ export async function labelsForMade(supabase: Db, labels: Label[], week: string)
     if (label) copies[label.id] = String(Number(copies[label.id] ?? 0) + quantity);
     else missing.push(`${item ? `${item.name} · ${item.group}` : "Unknown flavour"} (${quantity})`);
   }
-  return { copies, missing };
+  // Labels already printed for this week are taken off; any fully printed are left out.
+  let printed = 0;
+  for (const { label_id, copies: done } of prints.data) {
+    if (!(label_id in copies)) continue;
+    const left = Number(copies[label_id]) - done;
+    printed += Math.min(done, Number(copies[label_id]));
+    if (left > 0) copies[label_id] = String(left);
+    else delete copies[label_id];
+  }
+  return { copies, missing, printed };
 }

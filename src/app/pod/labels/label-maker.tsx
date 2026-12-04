@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState, useSyncExternalStore } from "react";
+import { recordLabelPrints } from "./actions";
 import { type Stamp, stampLabel, stampText } from "./stamp";
 
 /** The council's own label for small bars sold at Echo Point, in Labels › Canva (from Canva "Small Label Council"). */
@@ -78,7 +79,7 @@ export function LabelMaker({
   today: string;
   defaultBestBefore: string;
   /** Filled in from what's made in a week on Orders: copies by label id, and anything made without a label. */
-  fromMade?: { copies: Record<string, string>; missing: string[]; weekOf: string } | null;
+  fromMade?: { week: string; copies: Record<string, string>; missing: string[]; printed: number; weekOf: string } | null;
 }) {
   const [bestBefore, setBestBefore] = useState(defaultBestBefore);
   const [digits, setDigits] = useState(`${today.slice(8, 10)}${today.slice(5, 7)}`);
@@ -183,6 +184,13 @@ export function LabelMaker({
       const time = new Date().toTimeString().slice(0, 8).replaceAll(":", "");
       await save(`print-${time}.json`, new Blob([JSON.stringify({ labels: list }, null, 2)], { type: "application/json" }));
       const total = list.reduce((n, l) => n + l.copies, 0);
+      // Printed labels come off the list: their boxes are emptied, and for a week's "Convert to labels"
+      // they're remembered so they aren't filled in again.
+      const printedIds = new Set(picked.map((l) => l.id));
+      setCopies((c) => Object.fromEntries(Object.entries(c).filter(([id]) => !printedIds.has(id))));
+      const saved = fromMade
+        ? await recordLabelPrints(fromMade.week, picked.map((l) => ({ labelId: l.id, copies: count(l) })))
+        : {};
       setStatus(
         `Saved in ${labelsFolder.name} › Print Runs › ${runFolderName(today)}. Sending ${total} label${total === 1 ? "" : "s"} to the printer` +
           `${
@@ -193,7 +201,8 @@ export function LabelMaker({
                 : list.some((l) => !l.file || !l.front)
                   ? " (some only have a front or a back, so they print alone)"
                   : ", each front with its back"
-          }${council ? ", each followed by the Echo Point council label" : ""}.${skipped.length ? ` Left out (no ${side === "back" ? "ingredients" : "logo"} side): ${skipped.join(", ")}.` : ""}`,
+          }${council ? ", each followed by the Echo Point council label" : ""}.${skipped.length ? ` Left out (no ${side === "back" ? "ingredients" : "logo"} side): ${skipped.join(", ")}.` : ""}` +
+          (saved.error ? ` (${saved.error} They may be filled in again next time.)` : ""),
       );
     } catch (error) {
       // Closing the folder picker without choosing isn't an error worth showing.
@@ -215,8 +224,10 @@ export function LabelMaker({
         <div className="space-y-1 rounded-xl border border-[#efb94f] bg-white/5 px-4 py-3 font-sans text-base">
           <p>
             {Object.keys(fromMade.copies).length
-              ? `Filled in with everything marked as made in the week of ${fromMade.weekOf}. Take out any you’ve already printed, then check the date and batch number.`
-              : `Nothing with a label is marked as made in the week of ${fromMade.weekOf} yet.`}
+              ? `Filled in with everything marked as made in the week of ${fromMade.weekOf}${fromMade.printed ? `, less the ${fromMade.printed} already printed` : ""}. Check the date and batch number.`
+              : fromMade.printed
+                ? `Everything made in the week of ${fromMade.weekOf} has been printed.`
+                : `Nothing with a label is marked as made in the week of ${fromMade.weekOf} yet.`}
           </p>
           {fromMade.missing.length > 0 && (
             <p>

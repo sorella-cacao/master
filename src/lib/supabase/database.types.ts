@@ -512,6 +512,38 @@ export type Database = {
         }
         Relationships: []
       }
+      label_prints: {
+        Row: {
+          copies: number
+          id: string
+          label_id: string
+          printed_at: string
+          week: string
+        }
+        Insert: {
+          copies: number
+          id?: string
+          label_id: string
+          printed_at?: string
+          week: string
+        }
+        Update: {
+          copies?: number
+          id?: string
+          label_id?: string
+          printed_at?: string
+          week?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "label_prints_label_id_fkey"
+            columns: ["label_id"]
+            isOneToOne: false
+            referencedRelation: "labels"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       labels: {
         Row: {
           batch_code: string

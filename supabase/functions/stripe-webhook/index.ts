@@ -1,6 +1,6 @@
 // Stripe tells this function when a website checkout is paid; it turns the checkout into an order
 // in the Pod (record_web_order) with the customer's name, contact details and delivery address, and
-// emails the customer (order received and/or workshop booking, from the Pod's Replies).
+// emails the customer (order received, workshop booking and/or workshop gift, from the Pod's Replies).
 //
 // Every request is checked against the STRIPE_WEBHOOK_SECRET signing secret, so only Stripe can
 // add orders. Set up in Stripe as a webhook endpoint for checkout.session.completed,
@@ -51,10 +51,14 @@ async function emailNewOrder(orderId: string) {
     .select(WEB_ORDER_COLUMNS);
   const order = claimed?.[0] as WebOrder | undefined;
   if (!order?.email) return;
-  const { values, receipts } = orderEmail(order);
+  const { values, receipts, workshopEmails } = orderEmail(order);
   const to = { name: order.name, email: order.email };
   if (receipts.items) await sendTemplate(db, "order_received", to, values, { orderId, receipts });
-  if (receipts.workshops) await sendTemplate(db, "workshop_booking", to, values, { orderId, receipts });
+  // Tickets booked as a gift get the gift email; any booked for themselves get the usual one.
+  if (workshopEmails.own) await sendTemplate(db, "workshop_booking", to, values, { orderId, receipts: { ...receipts, workshops: workshopEmails.own } });
+  if (workshopEmails.gift) {
+    await sendTemplate(db, "workshop_gift", to, { ...values, gift_for: workshopEmails.giftFor }, { orderId, receipts: { ...receipts, workshops: workshopEmails.gift } });
+  }
 }
 
 Deno.serve(async (req) => {

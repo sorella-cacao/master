@@ -22,6 +22,7 @@ import { ConvertToLabels } from "./convert-to-labels";
 import { HideToggle } from "./hide-toggle";
 import { MakeChecklist } from "./make-checklist";
 import { ScrollTo } from "./scroll-to";
+import { SendWorkshopInfo } from "./send-workshop-info";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -60,6 +61,14 @@ type WebOrder = {
 
 const ORDER_COLUMNS =
   "id, customer, kind, needed_by, status, hidden, note, sent_at, ship_carrier, ship_tracking, ship_emailed_at, lines:order_lines(stock_item_id, quantity, unit_price), invoice:invoices!invoices_order_id_fkey(id, number, number_suffix, number_label, emailed_at), shop:customers!orders_customer_id_fkey(id, name, sale_or_return), web:web_orders(name, email, phone, address, delivery, delivery_price, total, paid_at, items, label_fees)";
+
+/** A website order of only workshop tickets: nothing to make, so it's listed under Workshops, not Orders. */
+const isWorkshopOnly = (order: Order) =>
+  !!order.web && order.lines.length === 0 && order.web.items.length > 0 && order.web.items.every((i) => i.workshop);
+
+/** "Saturday 6 March 2027" */
+const longDate = (date: string) =>
+  new Intl.DateTimeFormat("en-AU", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 
 /** Whether the customer pays later for what they sell, rather than for the whole order. */
 const isSaleOrReturn = (order: Order) => !!order.shop?.sale_or_return && !order.invoice;
@@ -140,7 +149,7 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
   const weekStart = mondayOf(typeof week === "string" && isDate(week) ? week : today);
   const weekEnd = addDays(weekStart, 6);
 
-  const [groups, open, sent, customerRows, customerList, priceRows, noteRows, madeRows] = await Promise.all([
+  const [groups, open, sent, customerRows, customerList, priceRows, noteRows, madeRows, workshopRows, infoSent] = await Promise.all([
     getStockGroups(supabase, { includeHidden: true, includeUntracked: true }),
     supabase
       .from("orders")
@@ -161,6 +170,9 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
       .order("created_at")
       .order("position"),
     supabase.rpc("pod_made", { week: weekStart }),
+    supabase.from("workshops").select("title, event_date"),
+    // When each order last had its workshop details emailed.
+    supabase.from("sent_emails").select("order_id, created_at").eq("template", "workshop_info").is("error", null).order("created_at"),
   ]);
   if (open.error) throw open.error;
   if (sent.error) throw sent.error;
@@ -236,6 +248,33 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
       flavourKg.set(flavour, entry);
     }
   }
+  // Workshop bookings, by the workshop they're for: upcoming ones soonest first, then past ones.
+  // Tickets are matched to their workshop by its title (as it was when booked).
+  const workshopDate = new Map((workshopRows.data ?? []).map((w) => [w.title.trim().toLowerCase(), w.event_date as string | null]));
+  const infoSentAt = new Map((infoSent.data ?? []).map((e) => [e.order_id, e.created_at]));
+  const workshopGroups = new Map<string, { title: string; date: string | null; people: number; orders: Order[]; lastSent: string | null }>();
+  for (const order of [...openOrders, ...sentOrders]) {
+    for (const item of order.web?.items ?? []) {
+      if (!item.workshop) continue;
+      const key = item.title.trim().toLowerCase();
+      const group = workshopGroups.get(key) ?? { title: item.title, date: workshopDate.get(key) ?? null, people: 0, orders: [], lastSent: null };
+      const sentAt = infoSentAt.get(order.id);
+      if (sentAt && (!group.lastSent || sentAt > group.lastSent)) group.lastSent = sentAt;
+      group.people += item.quantity;
+      if (!group.orders.includes(order)) group.orders.push(order);
+      workshopGroups.set(key, group);
+    }
+  }
+  const byDate = (a: { date: string | null }, b: { date: string | null }) => (a.date ?? "9999").localeCompare(b.date ?? "9999");
+  const upcomingWorkshops = [...workshopGroups.values()].filter((g) => !g.date || g.date >= today).sort(byDate);
+  const pastWorkshops = [...workshopGroups.values()].filter((g) => g.date && g.date < today).sort((a, b) => byDate(b, a));
+  // Orders of only workshop tickets are listed under Workshops instead.
+  const listedOpen = openOrders.filter((o) => !isWorkshopOnly(o));
+  const listedSent = sentOrders.filter((o) => !isWorkshopOnly(o));
+  const workshopCard = (order: Order) => (
+    <OrderCard key={order.id} order={order} items={items} today={today} justSaved={order.id === justSavedId} invoice={toEmail.get(order.id)} />
+  );
+
   const hiddenOrders = openOrders.filter((o) => o.hidden).length;
   const laterOrders = openOrders.filter((o) => !o.hidden && o.needed_by && o.needed_by > weekEnd).length;
 
@@ -378,7 +417,7 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
         small
         open={!!justSavedId}
         title="Orders"
-        hint={`${openOrders.filter((o) => o.status === "to_make").length} to make · ${openOrders.filter((o) => o.status === "packed").length} packed · the latest ${sentOrders.length} sent. Tap an order to open it.`}
+        hint={`${listedOpen.filter((o) => o.status === "to_make").length} to make · ${listedOpen.filter((o) => o.status === "packed").length} packed · the latest ${listedSent.length} sent. Tap an order to open it.`}
       >
         <div className="space-y-3">
           <p className="flex flex-wrap gap-x-4 gap-y-1 font-sans text-sm text-cream/80">
@@ -389,8 +428,8 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
               </span>
             ))}
           </p>
-          {openOrders.length === 0 && sentOrders.length === 0 && <p className="text-xl text-cream/70">No orders yet.</p>}
-          {openOrders.map((order) => (
+          {listedOpen.length === 0 && listedSent.length === 0 && <p className="text-xl text-cream/70">No orders yet.</p>}
+          {listedOpen.map((order) => (
             <OrderCard key={order.id} order={order} items={items} today={today} justSaved={order.id === justSavedId} invoice={toEmail.get(order.id)}>
               {/* Website orders are as paid for: changes and refunds are made in Stripe. */}
               {!order.web && (
@@ -424,7 +463,7 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
               )}
             </OrderCard>
           ))}
-          {sentOrders.map((order) => (
+          {listedSent.map((order) => (
             <OrderCard key={order.id} order={order} items={items} today={today} justSaved={order.id === justSavedId} invoice={toEmail.get(order.id)}>
               {order.kind === "order" && (
                 <PodForm
@@ -440,7 +479,86 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
           ))}
         </div>
       </PodPanel>
+
+      <PodPanel
+        small
+        open={upcomingWorkshops.some((g) => g.orders.some((o) => o.id === justSavedId))}
+        title="Workshops"
+        hint={
+          upcomingWorkshops.length
+            ? `Bookings from the website, by workshop date. ${upcomingWorkshops.map((g) => `${g.date ? shortDate(g.date) : g.title}: ${g.people}`).join(" · ")}`
+            : "Bookings from the website, by workshop date."
+        }
+      >
+        <div className="space-y-3">
+          {upcomingWorkshops.length === 0 && <p className="text-xl text-cream/70">No upcoming workshop bookings yet.</p>}
+          {upcomingWorkshops.map((g) => (
+            <WorkshopGroup key={g.title} {...g}>
+              {g.orders.map(workshopCard)}
+            </WorkshopGroup>
+          ))}
+          {pastWorkshops.length > 0 && (
+            <details className="border-t border-white/10 pt-4">
+              <summary className="eyebrow cursor-pointer text-cream/70 hover:text-gold">Past workshops ({pastWorkshops.length})</summary>
+              <div className="mt-4 space-y-3">
+                {pastWorkshops.map((g) => (
+                  <WorkshopGroup key={g.title} {...g}>
+                    {g.orders.map(workshopCard)}
+                  </WorkshopGroup>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      </PodPanel>
     </div>
+  );
+}
+
+/** One workshop's bookings, folded under its date and how many people are coming; tap the date to open. */
+function WorkshopGroup({
+  title,
+  date,
+  people,
+  orders,
+  lastSent,
+  children,
+}: {
+  title: string;
+  date: string | null;
+  people: number;
+  orders: Order[];
+  lastSent: string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <details className="group/date rounded-xl border border-white/15">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span>
+          <span className="block text-2xl text-gold">{date ? longDate(date) : title}</span>
+          <span className="block font-sans text-sm text-cream/70">
+            {date && `${title} · `}
+            {people} {people === 1 ? "person" : "people"} · {orders.length} {orders.length === 1 ? "booking" : "bookings"}
+          </span>
+        </span>
+        <span aria-hidden className="text-base text-cream/70 transition-transform group-open/date:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="space-y-3 px-3 pb-3 sm:px-4 sm:pb-4">
+        <SendWorkshopInfo
+          title={title}
+          date={date ? longDate(date) : title}
+          people={people}
+          lastSent={
+            lastSent
+              ? new Date(lastSent).toLocaleString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })
+              : null
+          }
+        />
+        {children}
+      </div>
+    </details>
   );
 }
 
@@ -480,6 +598,8 @@ function OrderCard({
   const overdue = order.status !== "sent" && order.needed_by && order.needed_by < today;
   const sale = SALE_KINDS[order.kind];
   const { web } = order;
+  // Workshop bookings have nothing to make, pack or post.
+  const workshopOnly = isWorkshopOnly(order);
   // Posted website orders (they have an address) and spontaneous buys get their tracking emailed.
   const shipping =
     (web && web.address) || order.kind === "spontaneous" ? (
@@ -507,7 +627,7 @@ function OrderCard({
             )}
           </h3>
           <div className="flex flex-wrap items-center gap-4">
-            {order.status !== "sent" && <HideToggle orderId={order.id} hidden={order.hidden} />}
+            {order.status !== "sent" && !workshopOnly && <HideToggle orderId={order.id} hidden={order.hidden} />}
             <p className="flex items-baseline gap-3 font-sans text-base">
             {formatPrice(web ? Number(web.total) : orderTotal(order))}
             <span aria-hidden className="text-base text-cream/70 transition-transform group-open:rotate-180">
@@ -520,7 +640,7 @@ function OrderCard({
           {order.status === "sent" && order.sent_at
             ? `${sale ? "Sold" : "Sent"} ${new Date(order.sent_at).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" })}`
             : web
-              ? `Paid ${new Date(web.paid_at).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" })} · ${web.delivery || "Workshop tickets"}`
+              ? `Paid ${new Date(web.paid_at).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short" })} · ${web.delivery || (workshopOnly ? web.items.map((i) => `${i.quantity} × ${i.variant}`).join(", ") : "Workshop tickets")}`
               : order.needed_by
                 ? `Needed by ${shortDate(order.needed_by)}`
                 : "No date set"}
@@ -532,7 +652,7 @@ function OrderCard({
       </summary>
       <div className="px-4 pb-4 sm:px-6 sm:pb-6">
         {/* Odd buys still to make get the status buttons too, without an invoice. */}
-        {(!sale || order.status !== "sent") && (
+        {(!sale || order.status !== "sent") && !workshopOnly && (
           <div>
             <OrderStatus
               orderId={order.id}
@@ -555,9 +675,9 @@ function OrderCard({
           </p>
         )}
 
-        {web && <WebOrderDetails web={web} />}
+        {web && <WebOrderDetails web={web} workshopOnly={workshopOnly} />}
 
-        <div className={sale && order.status === "sent" ? "" : "mt-4"}>
+        <div className={workshopOnly ? "hidden" : sale && order.status === "sent" ? "" : "mt-4"}>
           <ItemTable headings={["Item", "Qty", "Each", "Total"]} columnWidth="w-28">
             {order.lines.map((line) => {
               const item = items.get(line.stock_item_id);
@@ -610,9 +730,9 @@ function WeekLink({ href, children }: { href: string; children: React.ReactNode 
 }
 
 /** A website order's customer, delivery and everything bought (personalised labels and workshop tickets included). */
-function WebOrderDetails({ web }: { web: WebOrder }) {
+function WebOrderDetails({ web, workshopOnly = false }: { web: WebOrder; workshopOnly?: boolean }) {
   return (
-    <div className="mt-4 grid gap-4 font-sans text-sm sm:grid-cols-2">
+    <div className={`${workshopOnly ? "" : "mt-4 "}grid gap-4 font-sans text-sm sm:grid-cols-2`}>
       <div className="space-y-1">
         <p className="eyebrow text-xs text-cream/70">Customer</p>
         <p className="text-base">{web.name || "No name given"}</p>
@@ -627,7 +747,7 @@ function WebOrderDetails({ web }: { web: WebOrder }) {
           </a>
         )}
       </div>
-      <div className="space-y-1">
+      <div className={workshopOnly ? "hidden" : "space-y-1"}>
         <p className="eyebrow text-xs text-cream/70">{web.delivery || "Delivery"}</p>
         <p className="text-base">{web.address || (web.delivery ? "Picking up" : "Nothing to send")}</p>
         {web.delivery && <p className="text-cream/70">{Number(web.delivery_price) ? formatPrice(Number(web.delivery_price)) : "Free"}</p>}

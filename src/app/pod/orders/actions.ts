@@ -200,3 +200,18 @@ export async function setOrderHidden(orderId: string, hidden: boolean): Promise<
   refresh();
   return {};
 }
+
+/** "Send info email" on a workshop date: emails everyone booked in its details (Pod › Replies › Workshop details). */
+export async function sendWorkshopInfo(title: string): Promise<SaveState> {
+  const { supabase, isAdmin } = await getSession();
+  if (!isAdmin) return NO_ACCESS;
+  const { data, error } = await supabase.functions.invoke<{ sent: number; failed: string[] }>("workshop-info-email", { body: { title } });
+  if (error || !data) {
+    console.error(error);
+    return { error: "Couldn't send the emails. Please try again." };
+  }
+  revalidatePath("/pod/orders");
+  const sent = `Sent to ${data.sent} ${data.sent === 1 ? "person" : "people"}.`;
+  if (data.failed.length) return { error: `${data.sent ? `${sent} ` : ""}Couldn’t send to ${data.failed.join(", ")}. Check Pod › Replies.` };
+  return { ok: sent };
+}

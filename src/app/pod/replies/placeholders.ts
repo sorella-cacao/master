@@ -31,6 +31,18 @@ export const SAMPLES: Record<string, { values: Record<string, string>; receipts:
       workshops: { heading: "Your Booking", lines: [{ name: "Chocolate Making Workshop, Adult", quantity: 2, amount: 190 }], extras: [], total: 190 },
     },
   },
+  workshop_gift: {
+    values: { ...PERSON, total: "$95.00", gift_for: "Mia" },
+    receipts: {
+      workshops: { heading: "Your Gift", lines: [{ name: "Chocolate Making Workshop, Adult", quantity: 1, amount: 95 }], extras: [], total: 95 },
+    },
+  },
+  workshop_info: {
+    values: { ...PERSON, total: "$190.00", workshop: "Chocolate Making Workshop- March 6th", date: "Saturday 6 March 2027" },
+    receipts: {
+      workshops: { heading: "Your Booking", lines: [{ name: "Chocolate Making Workshop- March 6th, Adult", quantity: 2, amount: 190 }], extras: [], total: 190 },
+    },
+  },
   order_posted: { values: { ...PERSON, address: ADDRESS, total: "$67.00" }, receipts: { items: ORDER } },
   order_shipped: {
     values: {

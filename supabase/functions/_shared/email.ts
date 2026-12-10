@@ -126,7 +126,18 @@ export async function sendTemplate(
 
 const money = (n: number) => `$${Number(n).toFixed(2)}`;
 
-type Item = { title: string; variant: string; quantity: number; unit_price: number; label: string | null; workshop: boolean };
+type Item = {
+  title: string;
+  variant: string;
+  quantity: number;
+  unit_price: number;
+  label: string | null;
+  workshop: boolean;
+  /** Workshop tickets: the booking form's answers. */
+  booking?: { forWhom?: string; giftFor?: string };
+};
+/** A workshop ticket booked as a present for someone else. */
+const isGift = (i: Item) => !!i.booking?.giftFor || i.booking?.forWhom === "A gift for someone else";
 export type WebOrder = {
   name: string;
   email: string;
@@ -161,8 +172,16 @@ export function orderEmail(order: WebOrder) {
   const receipts: Record<string, Receipt> = {};
   if (products.length) receipts.items = { heading: "Your Order", lines: products, extras, total: sum(products) + sum(extras) };
   if (tickets.length) receipts.workshops = { heading: "Your Booking", lines: tickets, extras: [], total: sum(tickets) };
+  // Workshop tickets split into those booked for themselves and those booked as gifts, which get
+  // separate emails (workshop_booking and workshop_gift), each with its own tickets as {workshops}.
+  const booking = (gift: boolean) => {
+    const lines = order.items.filter((i) => i.workshop && isGift(i) === gift).map(line);
+    return lines.length ? { heading: gift ? "Your Gift" : "Your Booking", lines, extras: [], total: sum(lines) } : null;
+  };
+  const giftFor = [...new Set(order.items.filter((i) => i.workshop && isGift(i)).map((i) => i.booking?.giftFor?.trim()).filter(Boolean))];
   return {
     receipts,
+    workshopEmails: { own: booking(false), gift: booking(true), giftFor: giftFor.join(" & ") || "someone special" },
     values: {
       first_name: firstName(order.name),
       name: order.name,

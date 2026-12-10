@@ -1,6 +1,8 @@
 import { Cinzel_Decorative } from "next/font/google";
 
 const cinzel = Cinzel_Decorative({ subsets: ["latin"], weight: "400" });
+/** The wordmark's font, for headings that match it. */
+export const wordmarkFont = cinzel.className;
 
 /**
  * The "Sorella Cacao" wordmark, in Cinzel Decorative (as on the automatic emails). Inherits the text

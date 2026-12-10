@@ -1,5 +1,6 @@
 // The website's contact form: keeps the message (Pod › Replies), emails it to the business with Reply
-// going to the sender, and sends the sender the "Contact form reply" from the Pod's Replies.
+// going to the sender, and sends the sender the "Contact form reply" from the Pod's Replies (or, for the
+// Workshops enquiry forms, that form's own reply).
 //
 // Anyone can call it, so it's kept from being used to send lots of email: a hidden field that only
 // bots fill in, sensible lengths, and a few messages an hour per email address and per connection.
@@ -21,6 +22,9 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 const clean = (value: unknown, max: number) => String(value ?? "").trim().slice(0, max);
+
+/** Each enquiry form's own automatic reply; anything else gets the general one. */
+const REPLIES: Record<string, string> = { group: "group_enquiry", homeschool: "homeschool_enquiry" };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -65,6 +69,7 @@ Deno.serve(async (req) => {
     // Still kept in the Pod, so it isn't lost.
     console.error("Couldn't email the message to the business:", e);
   }
-  await sendTemplate(db, "contact_reply", { name, email }, { first_name: firstName(name), name, message });
+  const reply = REPLIES[clean(body.form, 20)] ?? "contact_reply";
+  await sendTemplate(db, reply, { name, email }, { first_name: firstName(name), name, message });
   return json({ ok: true });
 });

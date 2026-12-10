@@ -59,6 +59,8 @@ export const SAMPLES: Record<string, { values: Record<string, string>; receipts:
     receipts: { items: { ...ORDER, extras: [ORDER.extras[0], { name: "Pick up in Lawson", amount: 0 }], total: 51 } },
   },
   contact_reply: { values: { ...PERSON, message: "Hi! Do you make vegan chocolate?" }, receipts: {} },
+  group_enquiry: { values: { ...PERSON, message: "GROUP BOOKING ENQUIRY\n\nGroup: Birthday party\nAdults (participating): 8" }, receipts: {} },
+  homeschool_enquiry: { values: { ...PERSON, message: "HOME SCHOOL ENQUIRY\n\nGroup: School or youth group\nChildren: 12" }, receipts: {} },
 };
 
 /** The placeholders an email can use, for the hint under its preview. */

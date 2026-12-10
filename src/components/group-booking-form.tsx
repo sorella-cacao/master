@@ -16,11 +16,20 @@ const select =
  * A group workshop enquiry. Sent like a contact form message (via the contact-message Edge
  * Function): it lands in Pod › Replies and the business's inbox, and the sender gets the usual reply.
  */
-export function GroupBookingForm({ to }: { to: string }) {
+export function GroupBookingForm({
+  to,
+  groupType: preset = "",
+  form = "group",
+}: {
+  to: string;
+  groupType?: string;
+  /** Which automatic reply the sender gets (Pod › Replies). */
+  form?: "group" | "homeschool";
+}) {
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
   const [location, setLocation] = useState("");
-  const [groupType, setGroupType] = useState("");
+  const [groupType, setGroupType] = useState(preset);
   const [venueType, setVenueType] = useState("");
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -30,11 +39,13 @@ export function GroupBookingForm({ to }: { to: string }) {
     const venue = get("venueType") === "Other" ? `Other: ${get("venueOther")}` : get("venueType");
     const where = get("location") === LOCATIONS[1] ? `${LOCATIONS[1]}, ${get("suburb")} (${venue})` : get("location");
     const message = [
-      "GROUP BOOKING ENQUIRY",
+      form === "homeschool" ? "HOME SCHOOL ENQUIRY" : "GROUP BOOKING ENQUIRY",
       "",
       `Group: ${get("groupType") === "Other" ? `Other: ${get("groupOther")}` : get("groupType")}`,
-      `Adults: ${get("adults")}`,
+      `Adults (participating): ${get("adults")}`,
       `Children: ${get("children") || "0"}`,
+      ...(get("ages") ? [`Age bracket(s): ${get("ages")}`] : []),
+      ...(get("parents") ? [`Parents assisting on the day: ${get("parents")}`] : []),
       `Preferred date(s): ${get("dates")}`,
       `Location: ${where}`,
       `Phone: ${get("phone")}`,
@@ -46,7 +57,7 @@ export function GroupBookingForm({ to }: { to: string }) {
       const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/contact-message`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: get("name"), email: get("email"), message, website: get("website") }),
+        body: JSON.stringify({ name: get("name"), email: get("email"), message, website: get("website"), form }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error);
@@ -81,6 +92,10 @@ export function GroupBookingForm({ to }: { to: string }) {
           <input name="phone" type="tel" required autoComplete="tel" className={field} />
         </Label>
       </div>
+      {/* When the page already says what kind of group it is (e.g. Home schools), don't ask. */}
+      {preset ? (
+        <input type="hidden" name="groupType" value={preset} />
+      ) : (
       <div>
         <Label text="Type of group">
           <select name="groupType" required value={groupType} onChange={(e) => setGroupType(e.target.value)} className={`${field} appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2212%22 height=%228%22><path d=%22M1 1l5 5 5-5%22 fill=%22none%22 stroke=%22%23d9ad68%22 stroke-width=%221.5%22/></svg>')] bg-[length:12px] bg-[right_1.1rem_center] bg-no-repeat pr-8`}>
@@ -96,14 +111,31 @@ export function GroupBookingForm({ to }: { to: string }) {
           )}
         </Label>
       </div>
-      <div className="grid grid-cols-2 gap-5">
-        <Label text="Number of adults">
+      )}
+      <div className="grid grid-cols-2 items-end gap-5">
+        <Label text="Number of adults (participating)">
           <input name="adults" type="number" inputMode="numeric" min={1} required className={field} />
         </Label>
         <Label text="Number of children">
           <input name="children" type="number" inputMode="numeric" min={0} placeholder="0" className={field} />
         </Label>
       </div>
+      <Label text="Age bracket(s)" optional>
+        <input name="ages" placeholder="e.g. 5–8 and 9–12" className={field} />
+      </Label>
+      {preset === "School or youth group" && (
+        <fieldset>
+          <legend className="eyebrow mb-2 text-cream/70">Will there be any parents there to assist on the day?</legend>
+          <div className="flex gap-8">
+            {["Yes", "No"].map((answer) => (
+              <label key={answer} className="flex cursor-pointer items-center gap-2 font-sans text-base">
+                <input type="radio" name="parents" value={answer} required className="accent-caramel" />
+                {answer}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <Label text="Preferred date(s)">
         <input name="dates" required placeholder="e.g. Fri 11 Dec, or a Sat in Feb" className={field} />
       </Label>
@@ -122,6 +154,11 @@ export function GroupBookingForm({ to }: { to: string }) {
             </label>
           ))}
         </div>
+        {location === LOCATIONS[0] && (
+          <p className="mt-3 rounded-xl border border-caramel/40 bg-cacao-800/60 px-4 py-3 text-base text-cream/90">
+            <span className="text-gold">Note:</span> There is a $150 venue hire fee on top of the ticket price.
+          </p>
+        )}
         {location === LOCATIONS[1] && (
           <div className="mt-3 space-y-3">
             <p className="rounded-xl border border-caramel/40 bg-cacao-800/60 px-4 py-3 text-base text-cream/90">
@@ -130,6 +167,9 @@ export function GroupBookingForm({ to }: { to: string }) {
             <div className="grid gap-5 sm:grid-cols-2">
               <Label text="Suburb">
                 <input name="suburb" required autoComplete="address-level2" className={field} />
+                <span className="mt-2 block text-base text-cream/75">
+                  <span className="text-gold">Note:</span> There may be a travel fee for schools outside of the Blue Mountains and Greater Sydney.
+                </span>
               </Label>
               <Label text="Type of venue">
                 <select name="venueType" required value={venueType} onChange={(e) => setVenueType(e.target.value)} className={`${field} ${select}`}>

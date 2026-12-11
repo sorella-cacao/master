@@ -417,7 +417,7 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
         small
         open={!!justSavedId}
         title="Orders"
-        hint={`${listedOpen.filter((o) => o.status === "to_make").length} to make · ${listedOpen.filter((o) => o.status === "packed").length} packed · the latest ${listedSent.length} sent. Tap an order to open it.`}
+        hint={`${listedOpen.filter((o) => o.status === "to_make").length} to make · ${listedOpen.filter((o) => o.status === "packed").length} packed · the latest ${listedSent.length} sent in Past orders. Tap an order to open it.`}
       >
         <div className="space-y-3">
           <p className="flex flex-wrap gap-x-4 gap-y-1 font-sans text-sm text-cream/80">
@@ -463,6 +463,11 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
               )}
             </OrderCard>
           ))}
+          {/* Sent orders, folded away under the ones still to make and packed. */}
+          {listedSent.length > 0 && (
+            <details className="border-t border-white/10 pt-4" open={listedSent.some((o) => o.id === justSavedId)}>
+              <summary className="eyebrow cursor-pointer text-cream/70 hover:text-gold">Past orders ({listedSent.length})</summary>
+              <div className="mt-4 space-y-3">
           {listedSent.map((order) => (
             <OrderCard key={order.id} order={order} items={items} today={today} justSaved={order.id === justSavedId} invoice={toEmail.get(order.id)}>
               {order.kind === "order" && (
@@ -477,6 +482,9 @@ export default async function OrdersPage(props: PageProps<"/pod/orders">) {
               )}
             </OrderCard>
           ))}
+              </div>
+            </details>
+          )}
         </div>
       </PodPanel>
 

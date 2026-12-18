@@ -13,6 +13,7 @@ export const site = {
     { label: "Who We Are", href: "/about" },
     { label: "Products", href: "/shop" },
     { label: "Workshops", href: "/workshops" },
+    { label: "Apprenticeships", href: "/apprenticeships" },
     { label: "Contact Us", href: "/contact" },
   ],
   home: {

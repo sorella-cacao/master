@@ -12,7 +12,7 @@ export type DeliveryOption = { id: string; name: string; description: string; ne
 /** Workshop tickets aren't posted, so they don't need delivery. */
 const isWorkshop = (href: string) => href.startsWith("/workshops/");
 
-export function CartView({ deliveryOptions }: { deliveryOptions: DeliveryOption[] }) {
+export function CartView({ deliveryOptions, postageNote }: { deliveryOptions: DeliveryOption[]; postageNote?: string }) {
   const { items, labelFees, subtotal, setQuantity, removeItem } = useCart();
   const [deliveryId, setDeliveryId] = useState(deliveryOptions[0]?.id ?? "");
   // A free postage code: what's typed, and the one accepted.
@@ -169,6 +169,7 @@ export function CartView({ deliveryOptions }: { deliveryOptions: DeliveryOption[
       {needsDelivery && deliveryOptions.length > 0 && (
         <fieldset className="mt-8">
           <legend className="eyebrow mb-3 text-cream/70">Delivery</legend>
+          {postageNote && <p className="mb-4 text-lg text-gold">{postageNote}</p>}
           <div className="space-y-2">
             {deliveryOptions.map((option) => {
               const price = deliveryPrice(option);

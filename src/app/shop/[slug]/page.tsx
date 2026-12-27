@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DetailLayout } from "@/components/detail-layout";
+import { PostageNote } from "@/components/postage-note";
 import { PurchaseForm } from "@/components/purchase-form";
 import { orderByDate } from "@/components/promo";
 import { RichText } from "@/components/rich-text";
@@ -37,6 +38,7 @@ export default async function ProductPage({ params }: PageProps<"/shop/[slug]">)
               {closed ? "Orders have closed" : `Order by ${orderByDate(product.availableUntil)} or until sold out`}
             </p>
           )}
+          <PostageNote />
           <PurchaseForm
             href={`/shop/${product.slug}`}
             title={product.title}

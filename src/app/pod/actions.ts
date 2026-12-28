@@ -2,6 +2,7 @@
 
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
+import type { Apprenticeship, TitledText } from "@/data/apprenticeship";
 import { textToBlocks } from "@/lib/content";
 import type { Database } from "@/lib/supabase/database.types";
 import { getSession } from "./session";
@@ -318,4 +319,61 @@ export async function moveWorkshop(data: FormData): Promise<void> {
     if (moveError) throw moveError;
   }
   revalidatePath("/", "layout");
+}
+
+// Apprenticeship
+
+/** The filled-in rows of a list of names with words. Rows left empty are dropped. */
+function titledTexts(data: FormData, name: string, what: string): TitledText[] {
+  const texts = data.getAll(`${name}_text`).map((v) => tidy(String(v)));
+  return data
+    .getAll(`${name}_title`)
+    .map((v, i) => ({ title: String(v).trim(), text: texts[i] ?? "" }))
+    .filter((item) => item.title || item.text)
+    .map((item) => {
+      if (!item.title) throw new FormError(`Give every ${what} a name, or remove it.`);
+      return item;
+    });
+}
+
+const tidy = (value: string) => value.replace(/\r\n/g, "\n").trim();
+
+/** One part of the Apprenticeships page. */
+export async function saveApprenticeship(_: SaveState, data: FormData) {
+  return run(async (supabase) => {
+    const words = (name: string) => tidy(text(data, name));
+    const headings = () => ({ heading: required(data, "heading", "a heading"), subheading: words("subheading") });
+    const save = (change: Database["public"]["Tables"]["apprenticeship_page"]["Update"]) =>
+      supabase.from("apprenticeship_page").update(change).eq("id", true).select("id").single();
+
+    const part = text(data, "part");
+    switch (part) {
+      case "overview":
+        return save({
+          overview: { title: required(data, "title", "a title"), length: words("length"), tagline: words("tagline"), intro: words("intro") },
+        });
+      case "kitchen":
+      case "business":
+        return save({ [part]: { ...headings(), intro: words("intro"), items: titledTexts(data, "items", "topic"), closing: words("closing") } });
+      case "about":
+        return save({ about: { ...headings(), intro: words("intro") } });
+      case "details":
+      case "faq": {
+        // These two share a column, so keep the half that isn't being changed.
+        const { data: page, error } = await supabase.from("apprenticeship_page").select("questions").single();
+        if (error) return { error };
+        const questions = page.questions as Apprenticeship["questions"];
+        return save({
+          questions:
+            part === "details"
+              ? { ...questions, details: titledTexts(data, "details", "detail") }
+              : { ...questions, ...headings(), faq: titledTexts(data, "faq", "question") },
+        });
+      }
+      case "closing":
+        return save({ closing: words("closing") });
+      default:
+        throw new FormError("Couldn't save. Please refresh the page and try again.");
+    }
+  }, "Saved. It’s on the website now.");
 }

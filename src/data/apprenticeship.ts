@@ -1,7 +1,32 @@
-/** The apprenticeship at a glance: on its page, and in the Pod's shop section. */
-export const APPRENTICESHIP_DETAILS = [
-  ["Duration", "6 weeks, Mondays 9am – 4pm"],
-  ["Location", "Lawson, Blue Mountains"],
-  ["Group size", "2 people at most, so it’s tailored to you"],
-  ["Cost", "$2,800, or 4 monthly payments of $700"],
-] as const;
+import { cache } from "react";
+import { createPublicClient } from "@/lib/supabase/public";
+
+/** A name with words beside or under it: a step, a detail such as the cost, or a question. */
+export type TitledText = { title: string; text: string };
+
+export type ApprenticeshipPart = {
+  heading: string;
+  subheading: string;
+  intro: string;
+  items: TitledText[];
+  closing: string;
+};
+
+/** The words on the Apprenticeships page. Long ones are paragraphs separated by a blank line. */
+export type Apprenticeship = {
+  overview: { title: string; length: string; tagline: string; intro: string };
+  kitchen: ApprenticeshipPart;
+  business: ApprenticeshipPart;
+  about: { heading: string; subheading: string; intro: string };
+  questions: { heading: string; subheading: string; details: TitledText[]; faq: TitledText[] };
+  closing: string;
+};
+
+export const getApprenticeship = cache(async () => {
+  const { data, error } = await createPublicClient()
+    .from("apprenticeship_page")
+    .select("overview, kitchen, business, about, questions, closing")
+    .single();
+  if (error) throw error;
+  return data as Apprenticeship;
+});

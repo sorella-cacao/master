@@ -14,7 +14,7 @@ export type ShopSection = {
 };
 
 /**
- * The Shop page's side menu, with drop-down groups, showing one section at a time. The chosen section is in the web
+ * The Shop page's side menu (above the details on phones), with drop-down groups, showing one section at a time. The chosen section is in the web
  * address (?show=…), so refreshing or going back keeps your place. Every section stays on the
  * page, hidden, so anything typed but not saved is still there after looking at another.
  */
@@ -37,8 +37,8 @@ export function ShopSections({ sections }: { sections: ShopSection[] }) {
   }
 
   return (
-    <div ref={top} className="grid scroll-mt-28 grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
-      <nav aria-label="Shop sections" className="sticky top-28 max-h-[calc(100vh-8rem)] space-y-2 overflow-y-auto border-r border-white/10 pr-3 sm:pr-4">
+    <div ref={top} className="grid scroll-mt-28 grid-cols-[minmax(0,1fr)] items-start gap-6 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
+      <nav aria-label="Shop sections" className="space-y-1 border-b border-white/10 pb-3 sm:sticky sm:top-28 sm:max-h-[calc(100vh-8rem)] sm:space-y-2 sm:overflow-y-auto sm:border-b-0 sm:border-r sm:pb-0 sm:pr-4">
         {groups.map((group, g) => (
           <div key={group}>
             <button

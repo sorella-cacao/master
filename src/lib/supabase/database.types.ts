@@ -31,6 +31,39 @@ export type Database = {
         }
         Relationships: []
       }
+      apprenticeship_page: {
+        Row: {
+          about: Json
+          business: Json
+          closing: string
+          id: boolean
+          kitchen: Json
+          overview: Json
+          questions: Json
+          updated_at: string
+        }
+        Insert: {
+          about: Json
+          business: Json
+          closing?: string
+          id?: boolean
+          kitchen: Json
+          overview: Json
+          questions: Json
+          updated_at?: string
+        }
+        Update: {
+          about?: Json
+          business?: Json
+          closing?: string
+          id?: boolean
+          kitchen?: Json
+          overview?: Json
+          questions?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       checkouts: {
         Row: {
           created_at: string

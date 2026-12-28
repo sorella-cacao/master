@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { blocksToText } from "@/lib/content";
 import { shortDate, sydneyToday } from "@/lib/weeks";
-import { APPRENTICESHIP_DETAILS } from "@/data/apprenticeship";
+import type { Apprenticeship } from "@/data/apprenticeship";
 import type { ContentBlock } from "@/data/types";
 import {
   addDiscountCode,
@@ -20,7 +20,9 @@ import {
   saveWorkshop,
   setDiscountCodeActive,
 } from "./actions";
+import { ApprenticeshipEditor } from "./apprenticeship-editor";
 import { NewCodeFields } from "./discount-code-fields";
+import { Field } from "./field";
 import { PodForm } from "./pod-form";
 import { SaveOnTick } from "./save-on-tick";
 import { PodNav } from "./pod-nav";
@@ -45,7 +47,7 @@ export default async function PodPage() {
     );
   }
 
-  const [products, workshops, delivery, promo, codes, codeUses] = await Promise.all([
+  const [products, workshops, delivery, promo, codes, codeUses, apprenticeship] = await Promise.all([
     supabase
       .from("products")
       .select(
@@ -64,6 +66,7 @@ export default async function PodPage() {
     supabase.from("site_promo").select("enabled, product_id, strip_text, banner_title, banner_text").maybeSingle(),
     supabase.from("discount_codes").select("code, max_uses, expires_on, is_active").order("created_at", { ascending: false }),
     supabase.from("checkouts").select("discount_code").eq("status", "paid").not("discount_code", "is", null),
+    supabase.from("apprenticeship_page").select("overview, kitchen, business, about, questions, closing").single(),
   ]);
   if (products.error) throw products.error;
   if (workshops.error) throw workshops.error;
@@ -71,6 +74,7 @@ export default async function PodPage() {
   if (codes.error) throw codes.error;
   if (codeUses.error) throw codeUses.error;
   if (promo.error) throw promo.error;
+  if (apprenticeship.error) throw apprenticeship.error;
 
   const today = sydneyToday();
   // Seasonal products that have finished, and hidden ones, go to the end of the list.
@@ -254,23 +258,7 @@ export default async function PodPage() {
       id: "apprenticeship",
       group: "Learning",
       label: "Apprenticeship",
-      content: (
-        <article className="space-y-6 rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-4">
-            <h2 className="text-3xl text-gold">Chocolate Apprenticeship</h2>
-            <ViewLink href="/apprenticeships" />
-          </div>
-          <dl className="space-y-4">
-            {APPRENTICESHIP_DETAILS.map(([label, value]) => (
-              <div key={label}>
-                <dt className="eyebrow text-cream/70">{label}</dt>
-                <dd className="mt-1 text-xl">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="text-cream/70">These details are from the website’s page. They can’t be edited here yet.</p>
-        </article>
-      ),
+      content: <ApprenticeshipEditor page={apprenticeship.data as Apprenticeship} />,
     },
     {
       id: "delivery",
@@ -428,16 +416,6 @@ export default async function PodPage() {
       </header>
       <ShopSections sections={sections} />
     </div>
-  );
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="eyebrow mb-2 block text-cream/70">{label}</span>
-      {children}
-      {hint && <span className="mt-1.5 block text-base text-cream/70">{hint}</span>}
-    </label>
   );
 }
 

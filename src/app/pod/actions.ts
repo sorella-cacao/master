@@ -258,7 +258,7 @@ export async function duplicateWorkshop(_: SaveState, data: FormData) {
     return supabase
       .from("workshop_variants")
       .insert(original.tickets.map((t) => ({ workshop_id: copy.id, label: t.label, price: t.price, position: t.position })));
-  }, "Copied. The copy is at the top, hidden until you switch it on");
+  }, "Copied. The copy is in the list on the side, hidden until you switch it on");
 }
 
 export async function deleteWorkshop(_: SaveState, data: FormData) {

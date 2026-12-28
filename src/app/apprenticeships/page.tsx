@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { Cinzel_Decorative } from "next/font/google";
 import Image from "next/image";
 import { ButtonLink } from "@/components/button";
+import { APPRENTICESHIP_DETAILS } from "@/data/apprenticeship";
 
 // The font of the "Sorella Cacao" name (see components/wordmark.tsx).
 const cinzel = Cinzel_Decorative({ subsets: ["latin"], weight: "400" });
@@ -59,13 +60,6 @@ const FAQ = [
     q: "Who is this apprenticeship for?",
     a: "Anyone wanting to start their own bean to bar chocolate business, anyone looking to deepen their connection to cacao, foodies, home cooks, chefs or any chocolate lovers!",
   },
-];
-
-const DETAILS = [
-  ["Duration", "6 weeks, Mondays 9am – 4pm"],
-  ["Location", "Lawson, Blue Mountains"],
-  ["Group size", "2 people at most, so it’s tailored to you"],
-  ["Cost", "$2,800, or 4 monthly payments of $700"],
 ];
 
 /** One section: a large photo, a heading, and its text. */
@@ -187,7 +181,7 @@ export default function ApprenticeshipsPage() {
             subheading="What’s included, the cost and FAQ"
             intro={
               <dl className="space-y-2">
-                {DETAILS.map(([label, value]) => (
+                {APPRENTICESHIP_DETAILS.map(([label, value]) => (
                   <div key={label}>
                     <dt className="inline font-semibold text-cacao-900">{label}: </dt>
                     <dd className="inline">{value}</dd>

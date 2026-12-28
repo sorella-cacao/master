@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { blocksToText } from "@/lib/content";
-import { shortDate } from "@/lib/weeks";
+import { shortDate, sydneyToday } from "@/lib/weeks";
+import { APPRENTICESHIP_DETAILS } from "@/data/apprenticeship";
 import type { ContentBlock } from "@/data/types";
 import {
   addDiscountCode,
@@ -25,6 +26,7 @@ import { SaveOnTick } from "./save-on-tick";
 import { PodNav } from "./pod-nav";
 import { logOut } from "./login/actions";
 import { getSession } from "./session";
+import { ShopSections, type ShopSection } from "./shop-sections";
 
 const byPosition = <T extends { position: number }>(rows: T[]) => [...rows].sort((a, b) => a.position - b.position);
 
@@ -70,57 +72,212 @@ export default async function PodPage() {
   if (codeUses.error) throw codeUses.error;
   if (promo.error) throw promo.error;
 
-  return (
-    <div className="space-y-16">
-      <header className="space-y-6">
-        <div>
-          <h1 className="font-script text-6xl text-gold sm:text-7xl">The Pod</h1>
-          <p className="mt-2 text-cream/70">
-            Changes appear on the website as soon as you save. Signed in as {email}.
-          </p>
-        </div>
-        <PodNav current="/pod" />
-      </header>
+  const today = sydneyToday();
+  // Seasonal products that have finished, and hidden ones, go to the end of the list.
+  const productTag = (p: (typeof products.data)[number]) =>
+    !p.is_published ? "Hidden" : p.available_until && p.available_until < today ? "Finished" : undefined;
+  const productList = [...products.data].sort((a, b) => Number(!!productTag(a)) - Number(!!productTag(b)));
 
-      {promo.data && (
-        <section aria-labelledby="promo-heading" className="space-y-8">
-          <h2 id="promo-heading" className="text-4xl">
-            Promotion
-          </h2>
-          <p className="text-cream/70">
-            A red strip across the top of every page and a banner on the home page, for one product. It hides itself once
-            the product’s last day to order has passed, or while the product isn’t shown on the website.
-          </p>
-          <article className="rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
-            <PodForm action={savePromo} submitLabel="Save promotion">
+  const sections: ShopSection[] = [
+    ...productList.map((product) => {
+      const hasIngredients = !!product.ingredients_note;
+      const optionName = product.option_name.toLowerCase();
+      return {
+        id: product.slug,
+        group: "Products",
+        label: product.title,
+        tag: productTag(product),
+        content: (
+          <article className="space-y-8 rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
+              <div className="flex flex-wrap items-baseline justify-between gap-4">
+                <h2 className="text-3xl text-gold">{product.title}</h2>
+                <ViewLink href={`/shop/${product.slug}`} />
+              </div>
+
+              <PodForm action={saveProduct} submitLabel="Save product">
+                <input type="hidden" name="id" value={product.id} />
+                <div className="space-y-4">
+                  <Field label="Name">
+                    <input name="title" defaultValue={product.title} required className="pod-input" />
+                  </Field>
+                  <Field label="Under the name" hint="Words under the name on its page, in italics. Optional. Leave a blank line between paragraphs.">
+                    <textarea name="subheading" defaultValue={product.subheading} rows={4} className="pod-input" />
+                  </Field>
+                  <Field label="Description" hint="Leave a blank line between paragraphs.">
+                    <textarea
+                      name="description"
+                      defaultValue={blocksToText(product.description as ContentBlock[])}
+                      rows={8}
+                      className="pod-input"
+                    />
+                  </Field>
+                  <Field label="Last day to order" hint="For seasonal products, e.g. the Christmas bundle. Leave empty to always sell it.">
+                    <input type="date" name="available_until" defaultValue={product.available_until ?? ""} className="pod-input" />
+                  </Field>
+                  <SaveOnTick name="is_published" label="Show on the website" defaultChecked={product.is_published} />
+                </div>
+              </PodForm>
+
               <div className="space-y-4">
-                <Field label="Product">
-                  <select name="product_id" defaultValue={promo.data.product_id ?? ""} className="pod-input">
-                    <option value="">None</option>
-                    {products.data.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))}
-                  </select>
+                <h3 className="eyebrow text-cream/70">{product.option_name}s</h3>
+                {byPosition(product.options).map((option) => (
+                  <div key={option.id} className="rounded-xl border border-white/10 p-4 sm:p-5">
+                    <PodForm action={saveVariant} submitLabel="Save">
+                      <input type="hidden" name="id" value={option.id} />
+                      <OptionFields
+                        optionName={optionName}
+                        label={option.label}
+                        price={option.price}
+                        ingredients={hasIngredients ? (option.ingredients ?? "") : undefined}
+                        note={hasIngredients ? (option.note ?? "") : undefined}
+                        soldOut={option.sold_out}
+                      />
+                    </PodForm>
+                    <PodForm
+                      action={deleteVariant}
+                      submitLabel={`Delete ${optionName}`}
+                      variant="quiet"
+                      confirmMessage={`Delete “${option.label}” from ${product.title}? This can’t be undone.`}
+                      className="-mt-1"
+                    >
+                      <input type="hidden" name="id" value={option.id} />
+                    </PodForm>
+                  </div>
+                ))}
+
+                <div className="rounded-xl border border-dashed border-white/20 p-4 sm:p-5">
+                  <p className="eyebrow mb-4 text-cream/70">Add a {optionName}</p>
+                  <PodForm action={addVariant} submitLabel={`Add ${optionName}`} resetOnSuccess>
+                    <input type="hidden" name="product_id" value={product.id} />
+                    <OptionFields optionName={optionName} ingredients={hasIngredients ? "" : undefined} note={hasIngredients ? "" : undefined} />
+                  </PodForm>
+                </div>
+              </div>
+            </article>
+        ),
+      };
+    }),
+    ...workshops.data.map((workshop, index) => ({
+      id: workshop.id,
+      group: "Workshops",
+      label: workshop.event_date ? shortDate(workshop.event_date) : workshop.title,
+      tag: !workshop.is_published ? "Hidden" : workshop.event_date && workshop.event_date < today ? "Past" : workshop.sold_out ? "Sold out" : undefined,
+      content: (
+        <div className="space-y-6">
+          <article className="space-y-8 rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-4">
+              <h2 className="text-3xl text-gold">
+                {workshop.title}
+                {!workshop.is_published && <span className="eyebrow ml-3 align-middle text-cream/70">Hidden</span>}
+              </h2>
+              <div className="flex flex-wrap items-center gap-4">
+                <MoveButtons id={workshop.id} first={index === 0} last={index === workshops.data.length - 1} />
+                {workshop.is_published && <ViewLink href={`/workshops/${workshop.slug}`} />}
+              </div>
+            </div>
+
+            <PodForm action={saveWorkshop} submitLabel="Save workshop">
+              <input type="hidden" name="id" value={workshop.id} />
+              <div className="space-y-4">
+                <Field label="Name">
+                  <input name="title" defaultValue={workshop.title} required className="pod-input" />
                 </Field>
-                <Field label="Strip across the top" hint="“· Order by …” is added when the product has a last day to order.">
-                  <input name="strip_text" defaultValue={promo.data.strip_text} required className="pod-input" />
+                <Field label="Date">
+                  <input type="date" name="event_date" defaultValue={workshop.event_date ?? ""} className="pod-input sm:max-w-xs" />
                 </Field>
-                <Field label="Banner heading">
-                  <input name="banner_title" defaultValue={promo.data.banner_title} required className="pod-input" />
+                <Field label="Description" hint="Leave a blank line between paragraphs. Start lines with “- ” for bullet points.">
+                  <textarea
+                    name="description"
+                    defaultValue={blocksToText(workshop.description as ContentBlock[])}
+                    rows={12}
+                    className="pod-input"
+                  />
                 </Field>
-                <Field label="Banner words">
-                  <textarea name="banner_text" defaultValue={promo.data.banner_text} rows={3} className="pod-input" />
-                </Field>
-                <Checkbox name="enabled" label="Show the promotion" defaultChecked={promo.data.enabled} />
+                <div className="flex flex-wrap gap-x-8 gap-y-3">
+                  <Checkbox name="sold_out" label="Sold out" defaultChecked={workshop.sold_out} />
+                  <SaveOnTick name="is_published" label="Show on the website" defaultChecked={workshop.is_published} />
+                </div>
               </div>
             </PodForm>
-          </article>
-        </section>
-      )}
 
-      <section aria-labelledby="delivery-heading" className="space-y-8">
+            <div className="space-y-4">
+              <h3 className="eyebrow text-cream/70">{workshop.option_name}s</h3>
+              {byPosition(workshop.tickets).map((ticket) => (
+                <div key={ticket.id} className="rounded-xl border border-white/10 p-4 sm:p-5">
+                  <PodForm action={saveTicket} submitLabel="Save">
+                    <input type="hidden" name="id" value={ticket.id} />
+                    <OptionFields optionName="ticket" label={ticket.label} price={ticket.price} soldOut={ticket.sold_out} />
+                  </PodForm>
+                  <PodForm
+                    action={deleteTicket}
+                    submitLabel="Delete ticket"
+                    variant="quiet"
+                    confirmMessage={`Delete the “${ticket.label}” ticket? This can’t be undone.`}
+                    className="-mt-1"
+                  >
+                    <input type="hidden" name="id" value={ticket.id} />
+                  </PodForm>
+                </div>
+              ))}
+              <div className="rounded-xl border border-dashed border-white/20 p-4 sm:p-5">
+                <p className="eyebrow mb-4 text-cream/70">Add a ticket</p>
+                <PodForm action={addTicket} submitLabel="Add ticket" resetOnSuccess>
+                  <input type="hidden" name="workshop_id" value={workshop.id} />
+                  <OptionFields optionName="ticket" />
+                </PodForm>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-x-6 border-t border-white/10 pt-2">
+              <PodForm action={duplicateWorkshop} submitLabel="Copy as a new workshop" variant="quiet">
+                <input type="hidden" name="id" value={workshop.id} />
+              </PodForm>
+              <PodForm
+                action={deleteWorkshop}
+                submitLabel="Delete workshop"
+                variant="quiet"
+                confirmMessage={`Delete “${workshop.title}” and its tickets? This can’t be undone.`}
+              >
+                <input type="hidden" name="id" value={workshop.id} />
+              </PodForm>
+            </div>
+          </article>
+          <p className="text-cream/70">
+            To add a new date, copy a workshop, choose the copy in the list, change its name, date and description, then tick
+            “Show on the website”. Ticking it saves everything straight away. Use ↑ Up and ↓ Down to change the order they show
+            on the website.
+          </p>
+        </div>
+      ),
+    })),
+    {
+      id: "apprenticeship",
+      group: "Learning",
+      label: "Apprenticeship",
+      content: (
+        <article className="space-y-6 rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
+          <div className="flex flex-wrap items-baseline justify-between gap-4">
+            <h2 className="text-3xl text-gold">Chocolate Apprenticeship</h2>
+            <ViewLink href="/apprenticeships" />
+          </div>
+          <dl className="space-y-4">
+            {APPRENTICESHIP_DETAILS.map(([label, value]) => (
+              <div key={label}>
+                <dt className="eyebrow text-cream/70">{label}</dt>
+                <dd className="mt-1 text-xl">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-cream/70">These details are from the website’s page. They can’t be edited here yet.</p>
+        </article>
+      ),
+    },
+    {
+      id: "delivery",
+      group: "Website",
+      label: "Delivery",
+      content: (
+        <section aria-labelledby="delivery-heading" className="space-y-8">
         <h2 id="delivery-heading" className="text-4xl">
           Delivery
         </h2>
@@ -167,10 +324,17 @@ export default async function PodPage() {
             </PodForm>
           </article>
         ))}
-
+      </section>
+      ),
+    },
+    {
+      id: "postage-codes",
+      group: "Website",
+      label: "Postage codes",
+      content: (
         <article className="space-y-6 rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
           <div>
-            <h3 className="text-2xl">Free postage codes</h3>
+            <h2 className="text-3xl text-gold">Free postage codes</h2>
             <p className="mt-1 text-cream/70">
               Give someone a code to type into their cart, and their postage is free. A code is used once the order is paid.
             </p>
@@ -202,176 +366,67 @@ export default async function PodPage() {
             <NewCodeFields />
           </PodForm>
         </article>
-      </section>
-
-      <section aria-labelledby="products-heading" className="space-y-8">
-        <h2 id="products-heading" className="text-4xl">
-          Products
-        </h2>
-        {products.data.map((product) => {
-          const hasIngredients = !!product.ingredients_note;
-          const optionName = product.option_name.toLowerCase();
-          return (
-            <article key={product.id} className="space-y-8 rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
-              <div className="flex flex-wrap items-baseline justify-between gap-4">
-                <h3 className="text-3xl text-gold">{product.title}</h3>
-                <ViewLink href={`/shop/${product.slug}`} />
-              </div>
-
-              <PodForm action={saveProduct} submitLabel="Save product">
-                <input type="hidden" name="id" value={product.id} />
-                <div className="space-y-4">
-                  <Field label="Name">
-                    <input name="title" defaultValue={product.title} required className="pod-input" />
-                  </Field>
-                  <Field label="Under the name" hint="Words under the name on its page, in italics. Optional. Leave a blank line between paragraphs.">
-                    <textarea name="subheading" defaultValue={product.subheading} rows={4} className="pod-input" />
-                  </Field>
-                  <Field label="Description" hint="Leave a blank line between paragraphs.">
-                    <textarea
-                      name="description"
-                      defaultValue={blocksToText(product.description as ContentBlock[])}
-                      rows={8}
-                      className="pod-input"
-                    />
-                  </Field>
-                  <Field label="Last day to order" hint="For seasonal products, e.g. the Christmas bundle. Leave empty to always sell it.">
-                    <input type="date" name="available_until" defaultValue={product.available_until ?? ""} className="pod-input" />
-                  </Field>
-                  <SaveOnTick name="is_published" label="Show on the website" defaultChecked={product.is_published} />
-                </div>
-              </PodForm>
-
-              <div className="space-y-4">
-                <h4 className="eyebrow text-cream/70">{product.option_name}s</h4>
-                {byPosition(product.options).map((option) => (
-                  <div key={option.id} className="rounded-xl border border-white/10 p-4 sm:p-5">
-                    <PodForm action={saveVariant} submitLabel="Save">
-                      <input type="hidden" name="id" value={option.id} />
-                      <OptionFields
-                        optionName={optionName}
-                        label={option.label}
-                        price={option.price}
-                        ingredients={hasIngredients ? (option.ingredients ?? "") : undefined}
-                        note={hasIngredients ? (option.note ?? "") : undefined}
-                        soldOut={option.sold_out}
-                      />
-                    </PodForm>
-                    <PodForm
-                      action={deleteVariant}
-                      submitLabel={`Delete ${optionName}`}
-                      variant="quiet"
-                      confirmMessage={`Delete “${option.label}” from ${product.title}? This can’t be undone.`}
-                      className="-mt-1"
-                    >
-                      <input type="hidden" name="id" value={option.id} />
-                    </PodForm>
-                  </div>
-                ))}
-
-                <div className="rounded-xl border border-dashed border-white/20 p-4 sm:p-5">
-                  <p className="eyebrow mb-4 text-cream/70">Add a {optionName}</p>
-                  <PodForm action={addVariant} submitLabel={`Add ${optionName}`} resetOnSuccess>
-                    <input type="hidden" name="product_id" value={product.id} />
-                    <OptionFields optionName={optionName} ingredients={hasIngredients ? "" : undefined} note={hasIngredients ? "" : undefined} />
-                  </PodForm>
-                </div>
-              </div>
-            </article>
-          );
-        })}
-      </section>
-
-      <section aria-labelledby="workshops-heading" className="space-y-8">
-        <div>
-          <h2 id="workshops-heading" className="text-4xl">
-            Workshops
+      ),
+    },
+  ];
+  if (promo.data) {
+    sections.push({
+      id: "promotion",
+      group: "Website",
+      label: "Promotion",
+      tag: promo.data.enabled ? undefined : "Off",
+      content: (
+        <section aria-labelledby="promo-heading" className="space-y-8">
+          <h2 id="promo-heading" className="text-4xl">
+            Promotion
           </h2>
-          <p className="mt-2 text-cream/70">
-            To add a new date, copy a workshop, change its name, date and description, then tick “Show on the website”. Ticking it saves everything straight away. Use ↑ Up and ↓ Down to change the order they show on the website.
+          <p className="text-cream/70">
+            A red strip across the top of every page and a banner on the home page, for one product. It hides itself once
+            the product’s last day to order has passed, or while the product isn’t shown on the website.
           </p>
-        </div>
-        {workshops.data.map((workshop, index) => (
-          <article key={workshop.id} className="space-y-8 rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
-            <div className="flex flex-wrap items-baseline justify-between gap-4">
-              <h3 className="text-3xl text-gold">
-                {workshop.title}
-                {!workshop.is_published && <span className="eyebrow ml-3 align-middle text-cream/70">Hidden</span>}
-              </h3>
-              <div className="flex flex-wrap items-center gap-4">
-                <MoveButtons id={workshop.id} first={index === 0} last={index === workshops.data.length - 1} />
-                {workshop.is_published && <ViewLink href={`/workshops/${workshop.slug}`} />}
-              </div>
-            </div>
-
-            <PodForm action={saveWorkshop} submitLabel="Save workshop">
-              <input type="hidden" name="id" value={workshop.id} />
+          <article className="rounded-2xl border border-white/10 bg-cacao-950/40 p-6 sm:p-8">
+            <PodForm action={savePromo} submitLabel="Save promotion">
               <div className="space-y-4">
-                <Field label="Name">
-                  <input name="title" defaultValue={workshop.title} required className="pod-input" />
+                <Field label="Product">
+                  <select name="product_id" defaultValue={promo.data.product_id ?? ""} className="pod-input">
+                    <option value="">None</option>
+                    {products.data.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
-                <Field label="Date">
-                  <input type="date" name="event_date" defaultValue={workshop.event_date ?? ""} className="pod-input sm:max-w-xs" />
+                <Field label="Strip across the top" hint="“· Order by …” is added when the product has a last day to order.">
+                  <input name="strip_text" defaultValue={promo.data.strip_text} required className="pod-input" />
                 </Field>
-                <Field label="Description" hint="Leave a blank line between paragraphs. Start lines with “- ” for bullet points.">
-                  <textarea
-                    name="description"
-                    defaultValue={blocksToText(workshop.description as ContentBlock[])}
-                    rows={12}
-                    className="pod-input"
-                  />
+                <Field label="Banner heading">
+                  <input name="banner_title" defaultValue={promo.data.banner_title} required className="pod-input" />
                 </Field>
-                <div className="flex flex-wrap gap-x-8 gap-y-3">
-                  <Checkbox name="sold_out" label="Sold out" defaultChecked={workshop.sold_out} />
-                  <SaveOnTick name="is_published" label="Show on the website" defaultChecked={workshop.is_published} />
-                </div>
+                <Field label="Banner words">
+                  <textarea name="banner_text" defaultValue={promo.data.banner_text} rows={3} className="pod-input" />
+                </Field>
+                <Checkbox name="enabled" label="Show the promotion" defaultChecked={promo.data.enabled} />
               </div>
             </PodForm>
-
-            <div className="space-y-4">
-              <h4 className="eyebrow text-cream/70">{workshop.option_name}s</h4>
-              {byPosition(workshop.tickets).map((ticket) => (
-                <div key={ticket.id} className="rounded-xl border border-white/10 p-4 sm:p-5">
-                  <PodForm action={saveTicket} submitLabel="Save">
-                    <input type="hidden" name="id" value={ticket.id} />
-                    <OptionFields optionName="ticket" label={ticket.label} price={ticket.price} soldOut={ticket.sold_out} />
-                  </PodForm>
-                  <PodForm
-                    action={deleteTicket}
-                    submitLabel="Delete ticket"
-                    variant="quiet"
-                    confirmMessage={`Delete the “${ticket.label}” ticket? This can’t be undone.`}
-                    className="-mt-1"
-                  >
-                    <input type="hidden" name="id" value={ticket.id} />
-                  </PodForm>
-                </div>
-              ))}
-              <div className="rounded-xl border border-dashed border-white/20 p-4 sm:p-5">
-                <p className="eyebrow mb-4 text-cream/70">Add a ticket</p>
-                <PodForm action={addTicket} submitLabel="Add ticket" resetOnSuccess>
-                  <input type="hidden" name="workshop_id" value={workshop.id} />
-                  <OptionFields optionName="ticket" />
-                </PodForm>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-x-6 border-t border-white/10 pt-2">
-              <PodForm action={duplicateWorkshop} submitLabel="Copy as a new workshop" variant="quiet">
-                <input type="hidden" name="id" value={workshop.id} />
-              </PodForm>
-              <PodForm
-                action={deleteWorkshop}
-                submitLabel="Delete workshop"
-                variant="quiet"
-                confirmMessage={`Delete “${workshop.title}” and its tickets? This can’t be undone.`}
-              >
-                <input type="hidden" name="id" value={workshop.id} />
-              </PodForm>
-            </div>
           </article>
-        ))}
-      </section>
+        </section>
+      ),
+    });
+  }
+
+  return (
+    <div className="space-y-10">
+      <header className="space-y-6">
+        <div>
+          <h1 className="font-script text-6xl text-gold sm:text-7xl">The Pod</h1>
+          <p className="mt-2 text-cream/70">
+            Changes appear on the website as soon as you save. Signed in as {email}.
+          </p>
+        </div>
+        <PodNav current="/pod" />
+      </header>
+      <ShopSections sections={sections} />
     </div>
   );
 }
